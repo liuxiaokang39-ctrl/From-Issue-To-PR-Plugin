@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """PreToolUse hook：拦截不可逆的 git / gh 命令，以及非 spec-manager 对管理产物的越权操作。
 
+未通过 `/prompts:fitp-workflow` 显式启动流程时直接放行，不干预任何工具调用。
+
 越权范围：
 - 写入 `docs/dev-standards/` 下的开发规范；
 - 写入 `docs/dev-docs/<序号>/dev-context.md`；
@@ -114,8 +116,10 @@ def _deny(reason: str) -> None:
 
 def main() -> int:
     event = lib.read_event()
-    tool_name = str(event.get("tool_name") or "")
     project_dir = Path(event.get("cwd") or Path.cwd())
+    if not lib.workflow_started(project_dir):
+        return 0
+    tool_name = str(event.get("tool_name") or "")
     tool_input = event.get("tool_input") or {}
 
     if tool_name == "Bash":
@@ -154,4 +158,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    lib.configure_stdio()
     sys.exit(main())

@@ -1,6 +1,6 @@
 ---
 name: project-doc-sync
-description: 项目文档同步阶段（本版本仅支持 Rust）：测试通过后，以 rustdoc JSON 为可信底座、syn AST 补全缺失信息，按固定 Rustdoc Markdown 格式更新公有接口的源码 `///` 文档，并按模块生成 `docs/data-struct-and-interface/<模块名>/` 下的接口与数据结构文档，给出未确认字段清单，不臆造任何事实。当用户要求同步项目文档、更新源码 `///` 注释、生成或更新模块接口与数据结构文档、校验文档覆盖率，或提到「文档同步」「项目文档」「接口文档」「数据结构文档」「未确认字段清单」等说法时使用。
+description: 项目文档同步阶段（本版本仅支持 Rust）：测试通过后，以 rustdoc JSON 为可信底座、syn AST 补全缺失信息，按固定 Rustdoc Markdown 格式更新公有接口的源码 `///` 文档，并按模块生成 `docs/data-struct-and-interface/<模块名>/` 下的接口与数据结构文档，给出未确认字段清单，不臆造任何事实。仅在用户显式调用本 Skill（如 `$project-doc-sync`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发。
 compatibility: python3.12+；Rust nightly 工具链（rustup）、rust-script（依赖 syn、quote、proc-macro2、serde、serde_json）、rustdoc-json-to-markdown 或 rustdoc-llms、cargo，以及可执行 bash 脚本的 shell（Git Bash 或 WSL）。
 metadata:
   author: XK_XK
@@ -13,7 +13,7 @@ metadata:
 
 ## 适用场景
 
-- 适用：Rust 项目测试通过后，需要按当前代码更新公有接口的源码 `///` 文档、按模块生成或更新 `docs/data-struct-and-interface/<模块名>/` 下的 `public-interface.md`、`public-functions.md`、`private-functions.md`、`data-structures.md`，并校验文档覆盖率；用户提到「文档同步」「更新接口文档」「生成数据结构文档」「未确认字段清单」等说法。
+- 适用：仅在用户显式调用本 Skill（如 `$project-doc-sync`）或由 `/prompts:fitp-workflow` 调度时使用；适用于 Rust 项目测试通过后，需要按当前代码更新公有接口的源码 `///` 文档、按模块生成或更新 `docs/data-struct-and-interface/<模块名>/` 下的 `public-interface.md`、`public-functions.md`、`private-functions.md`、`data-structures.md`，并校验文档覆盖率的场景。不因对话中出现相关关键词自动触发。
 - 不适用：非 Rust 项目；代码尚未经 `test-runner` 验证通过（回到 `test-runner`）；开发文档与流程图（由 `dev-doc-writer` 负责）；PR 提交（由 `pr-creator` 负责）；只需浏览 API 而不写文档。
 
 ## 必要前提

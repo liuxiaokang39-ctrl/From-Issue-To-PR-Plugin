@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """PostToolUse hook：写入 docs/dev-docs 产物后，自动运行对应 Skill 的 evals 校验。
 
+未通过 `/prompts:fitp-workflow` 显式启动流程时直接放行。
 兼容 Claude Code 的 Write/Edit/MultiEdit（tool_input.file_path）与 Codex 的
 apply_patch（tool_input.command 中的补丁信封）。校验结果以 additionalContext
 回给模型；本 hook 不阻断工具调用。
@@ -9,6 +10,7 @@ project-doc-sync 的校验需要 rustdoc JSON 参数，无法在此自动推断�
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -109,6 +111,9 @@ def _verify(index_dir: Path, seq: str, skill: str, project_dir: Path) -> str:
             cwd=str(project_dir),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
             timeout=30,
         )
     except (OSError, subprocess.SubprocessError) as exc:
@@ -125,6 +130,8 @@ def _verify(index_dir: Path, seq: str, skill: str, project_dir: Path) -> str:
 def main() -> int:
     event = lib.read_event()
     project_dir = Path(event.get("cwd") or Path.cwd())
+    if not lib.workflow_started(project_dir):
+        return 0
     reports: list[str] = []
     seen: set[tuple[str, str]] = set()
 
@@ -149,4 +156,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    lib.configure_stdio()
     sys.exit(main())

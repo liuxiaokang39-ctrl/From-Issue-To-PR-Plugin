@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Stop hook：阶段收尾时检查最近一个开发序号目录与项目级规范产物的齐全程度。
+"""Stop hook：流程显式启动后，阶段收尾时检查最近一个开发序号目录与项目级规范产物的齐全程度。
 
+未通过 `/prompts:fitp-workflow` 显式启动流程时不拦截收尾。
 缺产物时返回一次继续执行的决定，把清单回给模型，让其补齐后再收尾；
 `stop_hook_active` 为真时不再重复触发，避免无限循环。
 """
@@ -56,6 +57,8 @@ def main() -> int:
         return 0
 
     project_dir = Path(event.get("cwd") or Path.cwd())
+    if not lib.workflow_started(project_dir):
+        return 0
     index_dir = _latest_index_dir(project_dir)
     if index_dir is None:
         return 0
@@ -88,4 +91,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    lib.configure_stdio()
     sys.exit(main())

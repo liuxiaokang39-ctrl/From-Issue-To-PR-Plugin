@@ -48,7 +48,7 @@ my-plugin/
 
 ## 本项目目录架构
 
-本项目是 Codex 插件 `from-issue-to-pr`。实际使用的插件级组成部分为 `.codex-plugin/`、`skills/`、`agents/`、`commands/`、`hooks/`、`scripts/`；未使用 `.mcp.json`、`.app.json` 与根级 `assets/`（静态资源按 Skill 就近存放）。
+本项目是 Codex 插件 `from-issue-to-pr`。实际使用的插件级组成部分为 `.codex-plugin/`、`skills/`、`commands/`、`hooks/`、`scripts/`；未使用 `agents/`、`.mcp.json`、`.app.json` 与根级 `assets/`（静态资源按 Skill 就近存放）。
 
 ```
 From-Issue-To-PR-Skill/
@@ -58,17 +58,14 @@ From-Issue-To-PR-Skill/
 │   └── plugins/
 │       └── marketplace.json          # 本仓库的市场登记，供分发与发现（非插件运行时组件）
 ├── hooks/                            # 生命周期钩子目录
-│   ├── hooks.json                    # 生命周期事件与脚本映射
-│   ├── _hooklib.py                   # 钩子公共工具库
-│   ├── session_start.py              # SessionStart：注入阶段上下文与已有开发序号
-│   ├── pre_tool_use.py               # PreToolUse：拦截高危 git/gh 命令与管理产物的越权操作
-│   ├── post_tool_use.py              # PostToolUse：写入产物后触发对应 evals 校验
-│   └── stop_check.py                 # Stop：收尾检查最近开发序号目录产物齐全
+│   ├── hooks.json                    # 生命周期事件与脚本映射（命令注入 PYTHONIOENCODING=utf-8）
+│   ├── _hooklib.py                   # 钩子公共工具库（含 UTF-8 stdio 重配与流程启动门禁）
+│   ├── session_start.py              # SessionStart：流程显式启动后注入阶段上下文与已有开发序号
+│   ├── pre_tool_use.py               # PreToolUse：流程显式启动后拦截高危 git/gh 命令与管理产物的越权操作
+│   ├── post_tool_use.py              # PostToolUse：流程显式启动后触发对应 evals 校验
+│   └── stop_check.py                 # Stop：流程显式启动后检查最近开发序号目录产物齐全
 ├── scripts/
-│   └── install_codex.py              # Codex 安装脚本：commands/ → ~/.codex/prompts，agents/*.toml 并注册 config.toml
-├── agents/
-│   ├── workflow-orchestrator.md      # 插件级 Agent（Markdown 角色定义），按 8 阶段顺序调度并处理门禁与失败回流；spec-manager 为管理角色
-│   └── workflow-orchestrator.toml    # 同一 Agent 的 Codex TOML 角色配置，供安装脚本复制到 Codex agents 目录
+│   └── install_codex.py              # Codex 安装脚本：commands/ → ~/.codex/prompts
 ├── commands/
 │   ├── fitp-workflow.md              # 全流程入口：启动检查、需求询问、逐阶段推进与 -devId/-stage/-reStage 断点续跑
 │   └── fitp-issueWriter.md           # 独立需求确认入口：只创建远端 Issue，不分配开发信息、不本地留档
@@ -141,7 +138,6 @@ From-Issue-To-PR-Skill/
 | `.codex-plugin/` | 插件清单，声明 Skill、命令、Agent、Hooks 的加载入口 | 新增插件级能力或调整入口时 |
 | `hooks/` | 生命周期钩子目录：`hooks.json` 声明事件映射，同目录脚本存放钩子入口与公共库，不放业务逻辑 | 新增或调整 Hook 事件、钩子脚本时 |
 | `scripts/` | 插件级辅助脚本，存放与钩子无关的脚本（如 Codex 安装脚本），不承载业务逻辑 | 新增插件级辅助脚本时 |
-| `agents/` | 编排层，负责任务顺序、门禁与回流，不承载具体阶段规则 | 阶段顺序或门禁变化时 |
 | `commands/` | 用户的阶段入口，正文只声明调用哪个 Skill，不重复 Skill 内规则 | 新增阶段或调整命令参数时 |
 | `skills/` | 8 个阶段 Skill 与 1 个管理角色的实际实现，每个目录内部按 skill目录架构规范组织 | 阶段职责变化时 |
 | `.agents/plugins/` | 市场登记信息，供分发与发现，不参与运行时加载 | 发布或版本变更时 |
@@ -156,4 +152,4 @@ From-Issue-To-PR-Skill/
 - 新增 Skill 时在 `skills/` 下建同名目录并至少包含 `SKILL.md`；是否补 `references/`、`assets/`、`scripts/`、`evals/` 由该阶段是否需要决定。
 - 新增命令时在 `commands/` 下建 Markdown 文件，frontmatter 写 `description` 与 `argument-hint`，正文只声明调用哪个 Skill。
 - 新增 Hook 时在 `hooks/hooks.json` 增加事件映射，脚本直接放入 `hooks/` 并复用 `_hooklib.py`；不要把 `hooks.json` 放到插件根目录，也不要另建 `hooks/scripts/`。
-- 新增插件级 Agent 时同时提供 Markdown 角色定义与 Codex 用的 TOML 配置，由 `scripts/install_codex.py` 复制并注册到 `config.toml`。
+- 新增命令时在 `commands/` 下建 Markdown 文件，由命令正文直接声明调用的阶段 Skill；不新增多 Agent 编排层。

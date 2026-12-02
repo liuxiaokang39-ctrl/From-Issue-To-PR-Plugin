@@ -1,6 +1,6 @@
 ---
 name: test-runner
-description: 按测试流程执行测试：读取 docs/dev-docs/<开发序号>/test-process/ 下的单元白盒、集成白盒、真实部署黑盒测试流程，按流程文档配置沙箱环境并按序执行全部场景，如实记录命令与输出，失败时按规则修复或产出测试报告，全部通过后提交并推送测试代码与报告。当用户要求执行测试、跑测试流程、运行单元白盒 / 集成白盒 / 真实部署黑盒测试、生成测试报告或测试未通过报告，或提到「执行测试」「跑测试」「测试报告」「测试未通过」「测试失败」等说法时使用；典型输入为 docs/dev-docs/<开发序号>/test-process/ 下的 1-unit-whitebox-test-process.md、2-integration-whitebox-test-process.md、3-real-deployment-blackbox-test-process.md。
+description: 按测试流程执行测试：读取 docs/dev-docs/<开发序号>/test-process/ 下的单元白盒、集成白盒、真实部署黑盒测试流程，按流程文档配置沙箱环境并按序执行全部场景，如实记录命令与输出，失败时按规则修复或产出测试报告，全部通过后提交并推送测试代码与报告。仅在用户显式调用本 Skill（如 `$test-runner`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发；典型输入为 docs/dev-docs/<开发序号>/test-process/ 下的 1-unit-whitebox-test-process.md、2-integration-whitebox-test-process.md、3-real-deployment-blackbox-test-process.md。
 compatibility: python3.12+
 metadata:
   author: XK_XK
@@ -13,7 +13,7 @@ metadata:
 
 ## 适用场景
 
-- 适用：`docs/dev-docs/<开发序号>/test-process/` 下三份测试流程文档已定稿，需要按序执行全部场景、记录命令与输出、修复可修复的失败，并产出测试报告或测试未通过报告；用户提到「执行测试」「跑测试」「测试报告」「测试未通过」等说法。
+- 适用：仅在用户显式调用本 Skill（如 `$test-runner`）或由 `/prompts:fitp-workflow` 调度时使用；适用于 `docs/dev-docs/<开发序号>/test-process/` 下三份测试流程文档已定稿，需要按序执行全部场景、记录命令与输出、修复可修复的失败，并产出测试报告或测试未通过报告的场景。不因对话中出现相关关键词自动触发。
 - 不适用：测试流程文档缺失或需要重新设计（回到 `test-planner`）；开发文档与流程图缺失（回到 `dev-doc-writer`）；PR 提交（由 `pr-creator` 处理）；仅为查看测试设计而不执行。
 
 ## 必要前提
