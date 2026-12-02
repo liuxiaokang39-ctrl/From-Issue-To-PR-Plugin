@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""SessionStart hook：向会话注入本插件的工作流定位信息。"""
+"""SessionStart hook：流程显式启动后，向会话注入本插件的工作流定位信息。
+
+未通过 `/prompts:fitp-workflow` 启动流程（或启动标记已过期）时不注入任何内容。
+"""
 
 from __future__ import annotations
 
@@ -26,6 +29,8 @@ def _recent_indexes(project_dir: Path, limit: int = 3) -> list[str]:
 
 def main() -> int:
     project_dir = Path.cwd()
+    if not lib.workflow_started(project_dir):
+        return 0
     lines = [
         "【from-issue-to-pr 插件】业务链路含 8 个阶段 Skill：",
         _STAGES,
@@ -45,4 +50,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    lib.configure_stdio()
     sys.exit(main())

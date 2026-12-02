@@ -8,14 +8,25 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 DEV_DOCS_REL = Path("docs") / "dev-docs"
 SPEC_DIR_REL = Path("docs") / "dev-standards"
 DEV_CONTEXT_FILE = "dev-context.md"
 MANAGER_LOCK_REL = Path(".git") / "from-issue-to-pr" / "spec-manager.lock"
+WORKFLOW_STATE_REL = Path(".git") / "from-issue-to-pr" / "workflow-active"
+WORKFLOW_STATE_TTL_SECONDS = 24 * 60 * 60
 ISSUE_FILE_SUFFIX = "-issue.md"
 PR_FILE_SUFFIX = "-pr.md"
+
+
+def configure_stdio() -> None:
+    """把 stdin / stdout / stderr 统一重配为 UTF-8，避免 Windows GBK 代码页下出现乱码。"""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
 
 
 def read_event() -> dict:
@@ -67,6 +78,21 @@ def dev_index_from_path(file_path: str) -> tuple[Path, str] | None:
             seq = parts[index + 2]
             return (Path(*parts[: index + 3]), seq)
     return None
+
+
+def workflow_state(project_dir: Path) -> Path:
+    """流程显式启动标记路径（由 `/prompts:fitp-workflow` 创建或刷新）。"""
+    return project_dir / WORKFLOW_STATE_REL
+
+
+def workflow_started(project_dir: Path) -> bool:
+    """仅在流程由 `/prompts:fitp-workflow` 显式启动且标记未过期时返回 True。"""
+    marker = workflow_state(project_dir)
+    try:
+        updated_at = marker.stat().st_mtime
+    except OSError:
+        return False
+    return time.time() - updated_at <= WORKFLOW_STATE_TTL_SECONDS
 
 
 def manager_lock(project_dir: Path) -> Path:

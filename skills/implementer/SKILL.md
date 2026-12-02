@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: 编码实现阶段：读取开发文档、流程图与任务清单，按执行顺序逐项实现代码改动，逐任务生成任务报告并提交、推送 commit；函数编写遵循函数设计规则，Rust 项目额外遵循 Rust 全局约束；严格遵循清单范围，不做清单之外的重构。当用户要求按任务清单写代码、实现任务、落实开发文档、执行 task-list 或提到「编码实现」「实现任务」「按清单开发」「代码落地」等关键词时使用；典型输入为 docs/dev-docs/<开发序号>/ 下的 `<title>-dev-doc.md`、`<title>-flowchart.md` 与 task-list/。
+description: 编码实现阶段：读取开发文档、流程图与任务清单，按执行顺序逐项实现代码改动，逐任务生成任务报告并提交、推送 commit；函数编写遵循函数设计规则，Rust 项目额外遵循 Rust 全局约束；严格遵循清单范围，不做清单之外的重构。仅在用户显式调用本 Skill（如 `$implementer`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发；典型输入为 docs/dev-docs/<开发序号>/ 下的 `<title>-dev-doc.md`、`<title>-flowchart.md` 与 task-list/。
 compatibility: python3.12+
 metadata:
   author: XK_XK
@@ -13,7 +13,7 @@ metadata:
 
 ## 适用场景
 
-- 适用：任务清单已定稿，需要按 `execution-order.md` 逐项修改代码、生成任务报告并按任务提交 commit；用户提到「编码实现」「实现任务」「按任务清单开发」「代码落地」等说法。
+- 适用：仅在用户显式调用本 Skill（如 `$implementer`）或由 `/prompts:fitp-workflow` 调度时使用；适用于任务清单已定稿，需要按 `execution-order.md` 逐项修改代码、生成任务报告并按任务提交 commit 的场景。不因对话中出现相关关键词自动触发。
 - 不适用：开发文档或流程图缺失（回到 `dev-doc-writer` 补齐）；任务清单与执行顺序缺失（回到 `task-planner` 补齐）；测试计划与测试执行（由 `test-planner`、`test-runner` 处理）；PR 提交（由 `pr-creator` 处理）。
 
 ## 必要前提

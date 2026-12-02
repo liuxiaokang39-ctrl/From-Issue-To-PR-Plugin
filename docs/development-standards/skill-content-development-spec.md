@@ -52,13 +52,13 @@ description: <做什么 + 何时使用>
 | 字段 | 说明 | 约束与建议 |
 | --- | --- | --- |
 | `name` | Skill 的唯一标识名，用于发现与引用 | 最多 64 字符；仅允许小写字母、数字和连字符；不得以连字符开头或结尾；不得出现连续连字符；必须与所在文件夹名完全一致 |
-| `description` | 清晰描述 Skill 做什么以及何时使用 | 最多 1024 字符；必须包含帮助 Agent 识别相关任务的关键词；这是 Agent 决定是否触发 Skill 的首要依据，应当详细且具有主动性（pushy），主动列出触发场景 |
+| `description` | 清晰描述 Skill 做什么以及何时使用 | 最多 1024 字符；必须说明 Skill 做什么；本插件的 Skill 仅在用户显式调用或由 `/prompts:fitp-workflow` 调度时使用，描述中禁止写入诱导自动触发的场景关键词 |
 
 `description` 推荐写法：
 
 - 前半句写「做什么」，用动词开头，覆盖核心能力；
-- 后半句写「何时使用」，列出典型任务、输入形态与用户可能的说法；
-- 避免只写抽象定位（如「一个用于文档处理的 Skill」），必须给出可被匹配的关键词。
+- 后半句明确「仅在用户显式调用或由 `/prompts:fitp-workflow` 调度时使用，不得因对话关键词自动触发」；
+- 避免只写抽象定位（如「一个用于文档处理的 Skill」）或堆砌触发关键词。
 
 ### 1.2 可选字段
 
@@ -76,7 +76,7 @@ description: <做什么 + 何时使用>
 ```yaml
 ---
 name: pdf-processing
-description: Extracts text and tables from PDF files, fills forms, and merges PDFs. Use when working with PDF documents or when the user mentions PDFs, forms, or document extraction.
+description: Extracts text and tables from PDF files, fills forms, and merges PDFs. Use only when the user explicitly invokes this Skill or a command dispatches it; never trigger automatically from keywords.
 ---
 ```
 
@@ -86,7 +86,7 @@ description: Extracts text and tables from PDF files, fills forms, and merges PD
 
 - 一级标题必须为 `# <name>`，与 Frontmatter 的 `name` 完全一致；
 - 标题下用一到三句话说明 Skill 的目的、核心价值与在整体链路中的位置；
-- 必须显式区分适用与不适用场景，避免 Agent 在边界任务上误触发。
+- 必须显式区分适用与不适用场景，但不得写入诱导 Agent 自动触发的措辞；Skill 仅在显式调用或由 `/prompts:fitp-workflow` 调度时执行。
 
 推荐结构：
 

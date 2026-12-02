@@ -1,6 +1,6 @@
 ---
 name: pr-creator
-description: 提交 PR 阶段：明确待合并分支，fork 仓库先同步上游 main，把待合并分支合入 main 后以草稿 PR 触发 CI，按 CI 报错最小修复至全部通过，再按 GitHub 社区规范提交标题与正文取自 docs 对应序号文件的 PR。当用户要求提交 PR、创建草稿 PR、修复 CI 报错、同步 fork 上游 main，或提到「提交 PR」「创建 PR」「开 PR」「CI 修复」「草稿 PR」「同步上游」等说法时使用；典型输入为 docs/dev-docs/<开发序号>/ 下的 `<title>-dev-doc.md`、Issue 留档、test-report/test-report.md，以及待合并分支与 PR 所在仓库。
+description: 提交 PR 阶段：明确待合并分支，fork 仓库先同步上游 main，把待合并分支合入 main 后以草稿 PR 触发 CI，按 CI 报错最小修复至全部通过，再按 GitHub 社区规范提交标题与正文取自 docs 对应序号文件的 PR。仅在用户显式调用本 Skill（如 `$pr-creator`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发；典型输入为 docs/dev-docs/<开发序号>/ 下的 `<title>-dev-doc.md`、Issue 留档、test-report/test-report.md，以及待合并分支与 PR 所在仓库。
 compatibility: python3.12+；依赖 git 与 gh CLI（GitHub CLI），执行时 git 与 gh 须可用且 gh auth status 已登录认证，并具备创建 PR、查看 CI 检查的权限。
 metadata:
   author: XK_XK
@@ -13,7 +13,7 @@ metadata:
 
 ## 适用场景
 
-- 适用：待合并分支已存在、前置阶段已完成，需要判断远端仓库类型、fork 时同步上游 `main`、把待合并分支合入 `main`、以草稿 PR 触发 CI 并修复至全部通过、按 docs 对应序号文件产出 PR 标题与正文；用户提到「提交 PR」「创建 PR」「开 PR」「CI 修复」「草稿 PR」「同步上游」等说法。
+- 适用：仅在用户显式调用本 Skill（如 `$pr-creator`）或由 `/prompts:fitp-workflow` 调度时使用；适用于待合并分支已存在、前置阶段已完成，需要判断远端仓库类型、fork 时同步上游 `main`、把待合并分支合入 `main`、以草稿 PR 触发 CI 并修复至全部通过、按 docs 对应序号文件产出 PR 标题与正文的场景。不因对话中出现相关关键词自动触发。
 - 不适用：代码尚未实现（由 `implementer` 处理）；测试未通过或测试流程需重新设计（由 `test-runner`、`test-planner` 处理）；项目文档未同步（由 `project-doc-sync` 处理）；PR 评审讨论与执行合并（本 Skill 只请求合并，不合并 PR）。
 
 ## 必要前提
