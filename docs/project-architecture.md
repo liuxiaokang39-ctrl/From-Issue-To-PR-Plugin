@@ -18,11 +18,12 @@
 | 文档类型 | 定位 | 生命周期 | 典型位置 |
 | --- | --- | --- | --- |
 | **项目文档** | 描述项目**当前最新状态** | 长期维护，随代码演进持续更新 | `README.md`、`docs/` 下的常驻说明 |
-| **开发规范** | 描述项目**当前最新的编码与目录约束** | 长期维护，只保留最新约束，变更写入迁移信息 | `docs/development-standards/` |
+| **开发规范** | 描述项目**当前最新的编码与目录约束** | 长期维护，只保留最新约束，变更写入迁移信息 | `docs/dev-standards/` |
 | **开发文档** | 指导**某一次开发**的设计与实现 | 有时效性，是本次开发的一系列迁移文档 | `docs/dev-docs/` |
 
 - 项目文档只有一个「当前版本」，始终与真实代码对齐；开发文档按序号累积，记录每次开发的迁移过程。
-- 开发规范同样只有一个「当前版本」，其历史变更写入 `docs/development-standards/migration-info/<开发序号>-<规范名>.md`（流程启动检查引入的变更用 `000` 作为序号），规范文档内不保留历史版本。
+- 开发规范同样只有一个「当前版本」，其历史变更写入 `docs/dev-standards/migration-info/<开发序号>-<规范短名>.md`（流程启动检查引入的变更用 `000` 作为序号），规范文档内不保留历史版本。
+- 迁移信息按分工存放：**规范变更**写 `docs/dev-standards/migration-info/`，与开发规范同域；**单次开发的迁移记录**（如某次开发的设计变更）写 `docs/dev-docs/<开发序号>/migration-info/`，与开发文档同域。两者互不替代。
 - 因此「同步项目文档与实际代码」由 `project-doc-sync` 承担，`dev-doc-writer` 不负责项目文档；开发规范的建立与维护由 `spec-manager` 承担。
 
 ### 2.2 状态流转流程图
@@ -30,7 +31,7 @@
 ```mermaid
 flowchart TD
     M1[管理：流程启动时检查项目现状<br/>生成 / 更新开发规范] -.-> A
-    A[需求确认并创建 Issue] --> M2[管理：一次性分配开发序号、分支、worktree、工作区（只读 / 读写）<br/>写开发上下文登记文件]
+    A[需求确认并创建 Issue] --> M2[管理：一次性分配开发序号、分支、worktree、工作区（只读 / 读写）<br/>写 dev-context.md 登记文件]
     A --> B[制作状态流转流程图]
     B --> C[制作开发文档]
     C --> D[根据流程图和文档拆分任务]
@@ -59,7 +60,7 @@ flowchart TD
 | 状态 | 承担 Skill | 主要输入 | 主要产物 |
 | --- | --- | --- | --- |
 | A 需求明确 | `issue-writer` | 用户口述需求、项目背景 | Issue（远端仓库）+ `docs/dev-docs/<开发序号>/<仓库名>-<issue编号>-issue.md` 本地留档；创建 Issue 后调用一次 `spec-manager` 取得开发信息 |
-| 管理：规范与开发信息（不占阶段序号） | `spec-manager` | 项目代码与目录现状（规范检查）；已确认 Issue（开发信息分配） | `docs/development-standards/rust-coding-standards.md`、`docs/development-standards/project-directory-architecture-spec.md`、`docs/dev-docs/<开发序号>/` 目录骨架、`docs/dev-docs/<开发序号>/开发上下文.md`（开发序号、分支名、worktree 路径、工作区表格）、worktree（`<仓库名>-dev-<开发序号>`）与分支（`feat/<Issue编号>-<简述>`） |
+| 管理：规范与开发信息（不占阶段序号） | `spec-manager` | 项目代码与目录现状（规范检查）；已确认 Issue（开发信息分配） | `docs/dev-standards/rust-coding-standards.md`、`docs/dev-standards/project-architecture-standards.md`、`docs/dev-docs/<开发序号>/` 目录骨架、`docs/dev-docs/<开发序号>/dev-context.md`（开发序号、分支名、worktree 路径、工作区表格）、worktree（`<仓库名>-dev-<开发序号>`）与分支（`feat/<Issue编号>-<简述>`） |
 | B 制作状态流转流程图 | `dev-doc-writer` | 已确认的 Issue | `docs/dev-docs/<开发序号>/<标题>流程图.md`（状态流转） |
 | C 制作开发文档 | `dev-doc-writer` | Issue、代码库上下文、状态流转流程图 | `docs/dev-docs/<开发序号>/<标题>开发文档.md`（数据结构、函数定义） |
 | D 拆分任务 | `task-planner` | 开发文档与流程图 | `docs/dev-docs/<开发序号>/task-list/` 下的任务文件与 `执行顺序.md` |
@@ -71,7 +72,7 @@ flowchart TD
 | L / M CI 测试 | `pr-creator` | 草稿 PR、CI 结果 | 最小修复提交、全部检查通过 |
 | N 提交 PR | `pr-creator` | 代码、Issue、开发文档、测试报告 | PR 标题与正文、`docs/dev-docs/<开发序号>/<仓库名>-<PR编号>-PR.md` 本地副本 |
 
-> B 与 C 由 `dev-doc-writer` 一并产出、均需人类批准后定稿：状态流转流程图是后续任务拆分、编码、测试与 CI 修复的共同设计基线。`spec-manager` 是管理角色、不占阶段序号：流程启动时由入口命令调用一次做规范检查（生成 / 更新两份规范，变更写迁移信息）；`issue-writer` 创建 Issue 后调用一次，一次性分配开发序号、分支、worktree 与本次开发工作区，创建目录骨架并写入 `开发上下文.md`。开发规范、序号目录骨架、开发上下文登记文件、开发分支与 worktree 只由 `spec-manager` 创建与登记，其他 Skill 只读规范、只按登记值执行；分支只登记名称、不锁定，由各阶段执行前按登记值自检并切换。I 由 `project-doc-sync` 承担，只回写项目文档，不改动开发文档。
+> B 与 C 由 `dev-doc-writer` 一并产出、均需人类批准后定稿：状态流转流程图是后续任务拆分、编码、测试与 CI 修复的共同设计基线。`spec-manager` 是管理角色、不占阶段序号：流程启动时由入口命令调用一次做规范检查（生成 / 更新两份规范，变更写迁移信息）；`issue-writer` 创建 Issue 后调用一次，一次性分配开发序号、分支、worktree 与本次开发工作区，创建目录骨架并写入 `dev-context.md`。开发规范、序号目录骨架、开发上下文登记文件、开发分支与 worktree 只由 `spec-manager` 创建与登记，其他 Skill 只读规范、只按登记值执行；分支只登记名称、不锁定，由各阶段执行前按登记值自检并切换。I 由 `project-doc-sync` 承担，只回写项目文档，不改动开发文档。
 
 ### 2.4 各 Skill 职责
 
