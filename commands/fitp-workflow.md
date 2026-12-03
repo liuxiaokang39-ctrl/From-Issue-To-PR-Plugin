@@ -27,7 +27,7 @@ python -c "import pathlib,time; p=pathlib.Path('.git/from-issue-to-pr/workflow-a
 
 | 形态 | 参数 | 行为 |
 | --- | --- | --- |
-| 全流程启动 | 空 | 激活 Hook → 启动检查 → 需求询问 → A 阶段 |
+| 全流程启动 | 空 | 激活 Hook → 启动检查 → 需求询问 → A 阶段（`requirement-confirmer`） |
 | 复用 Issue 启动 | 仅一个 Issue 链接 | 激活 Hook → 启动检查 → 跳过需求询问 → A 阶段复用该 Issue |
 | 阶段续跑 | `-devId=<开发序号>`，且只带 `-stage=<阶段名>` 或 `-reStage=<回流阶段名>` 之一 | 激活 Hook → 校验参数 → 直接从指定阶段继续 |
 
@@ -38,15 +38,14 @@ python -c "import pathlib,time; p=pathlib.Path('.git/from-issue-to-pr/workflow-a
 1. 先按「流程启动门禁」激活 Hook。
 2. 调用 `spec-manager`（bootstrap）做启动检查；启动检查失败时中断，不进入 A 阶段。
 3. 启动检查通过后，用纯文本输出「请描述本次开发计划的需求」，不要改用选项式提问。
-4. 用户描述需求后，以该需求为基础，进入 A 阶段，调用 `issue-writer`，帮助用户在基础需求上进一步明确需求。创建 Issue 后调用 `spec-manager`（allocate）取得开发序号、分支、项目根目录与开发工作区，并按返回的开发序号本地留档。
+4. 用户描述需求后，以该需求为基础进入 A 阶段，调用 `requirement-confirmer`：确认范围边界、逐条需求与验收标准，写 `docs/dev-docs/.pending/<title>-requirement.md`，询问「是否创建 Issue」；选「创建 Issue」时由 `requirement-confirmer` 调用 `issue-writer`，随后由 `requirement-confirmer` 统一调用 `spec-manager`（allocate）分配开发序号、分支、项目根目录与工作区，并迁移需求文档。
 
 ## 入口二：复用已建 Issue（参数为 Issue 链接）
 
 1. 先按「流程启动门禁」激活 Hook。
 2. 调用 `spec-manager`（bootstrap）做启动检查；失败时中断。
-3. 跳过需求询问，不重复确认需求；把该 Issue 链接交给 A 阶段，调用 `issue-writer` 读取 Issue 内容作为已确认需求。
-4. A 阶段由 `issue-writer` 执行开发信息分配与本地留档：用该 Issue 链接调用 `spec-manager`（allocate），按返回的开发序号写入 Issue 本地留档，不重复创建 Issue。
-5. 该 Issue 已归档在同一开发序号目录下时直接复用；尚未归档时按返回的开发序号新建本地留档，目录由 `spec-manager` 创建。
+3. 跳过需求询问，不重复创建 Issue；把该 Issue 链接交给 A 阶段，调用 `requirement-confirmer`，由其读取 Issue 内容整理为 A 需求文档并经用户复核确认。
+4. `requirement-confirmer` 写入 `docs/dev-docs/.pending/<title>-requirement.md` 后跳过「是否创建 Issue」询问，直接调用 `spec-manager`（allocate）分配开发信息并迁移需求文档；不重复创建 Issue，也不写 Issue 本地留档。
 
 ## 入口三：阶段续跑（-devId / -stage / -reStage）
 
@@ -55,10 +54,10 @@ python -c "import pathlib,time; p=pathlib.Path('.git/from-issue-to-pr/workflow-a
 - 先按「流程启动门禁」激活 Hook，再校验参数。
 - `-devId` 必填且为正整数；`docs/dev-docs/<devId>/` 与 `docs/dev-docs/<devId>/dev-context.md` 必须存在，且登记内容（开发序号、分支名、项目根目录、工作区表格）齐全、工作区至少一条「读写」。任一项缺失或不存在时中断，禁止自行创建目录、补编号或猜测登记值。
 - `-stage` 与 `-reStage` 互斥，必须且只能出现一个。
-- `-stage` 允许取值：`dev-doc` / `task` / `implement` / `test-plan` / `test-run` / `doc-sync` / `pr`；A 阶段只通过无参数启动或携带 Issue 链接进入。
-- `-reStage` 允许取值：`dev-doc` / `implement` / `test-plan`。
-- 使用 `-reStage` 时，执行目标阶段前必须读取失败报告目录 `docs/dev-docs/<devId>/failure-report/`（`test-runner` 实际写入的 `docs/dev-docs/<devId>/test-report/failure-report/` 同样有效），确认报告存在且内容非空；报告缺失时中断，不进入目标阶段。
-- 续跑入口不重跑启动检查、不再询问需求、不复用旧对话中的临时结论；开发序号、分支、项目根目录与工作区只取自开发上下文登记文件，其余输入只取自 `docs/dev-docs/<devId>/` 下的产物。
+- `-stage` 允许取值：`dev-doc` / `task` / `implement` / `test-plan` / `test-run` / `doc-sync` / `ci` / `pr`；A 阶段只通过无参数启动或携带 Issue 链接进入。
+- `-reStage` 允许取值：`dev-doc` / `test-plan` / `test-run` / `ci`。
+- 使用 `-reStage` 时，执行目标阶段前必须能取得失败证据：本地 `docs/dev-docs/<devId>/test-report/failure-report/` 下的失败报告，或 CI 失败上下文（草稿 PR 编号与 `gh pr checks` 的失败项）。两者都没有时中断，不进入目标阶段。
+- 续跑入口不重跑启动检查、不再询问需求、不复用旧对话中的临时结论；开发序号、分支、项目根目录与工作区只取自开发上下文登记文件，其余输入只取自 `docs/dev-docs/<devId>/` 下的产物与远端 PR。
 
 ### 阶段与 Skill 映射
 
@@ -66,13 +65,14 @@ python -c "import pathlib,time; p=pathlib.Path('.git/from-issue-to-pr/workflow-a
 
 | 阶段名 | Skill | 阶段结束后正常续跑 |
 | --- | --- | --- |
-| `issue`（A 阶段，由启动入口进入） | `issue-writer` | `-stage=dev-doc` |
+| `requirement`（A 阶段，由启动入口进入） | `requirement-confirmer`（Q=是时内部调用 `issue-writer`） | `-stage=dev-doc` |
 | `dev-doc` | `dev-doc-writer` | `-stage=task` |
 | `task` | `task-planner` | `-stage=implement` |
 | `implement` | `implementer` | `-stage=test-plan` |
 | `test-plan` | `test-planner` | `-stage=test-run` |
 | `test-run` | `test-runner` | 通过：`-stage=doc-sync`；失败：按回流目标使用 `-reStage` |
-| `doc-sync` | `project-doc-sync` | `-stage=pr` |
+| `doc-sync` | `project-doc-sync` | `-stage=ci` |
+| `ci` | `ci-runner` | 通过：`-stage=pr`；失败：按回流目标使用 `-reStage` |
 | `pr` | `pr-creator` | 无（全部完成，只汇报并删除 Hook 标记） |
 
 每次调用只推进一个阶段（A 阶段通过启动入口执行，其余阶段通过 `-stage` 续跑）；该阶段完成或失败即停止，不自动跨阶段继续。
@@ -94,19 +94,19 @@ python -c "import pathlib,time; p=pathlib.Path('.git/from-issue-to-pr/workflow-a
 /prompts:fitp-workflow -devId=<实际开发序号> -stage=<下一阶段>
 ```
 
-测试失败回流：
+失败回流：
 
 ```text
 本阶段未完成，需回流：<阶段名>
-- 失败报告：<失败报告路径>
-- 回流目标：<dev-doc / implement / test-plan>
-- 回流原因：<设计错误 / 非设计错误 / 测试流程与实现不一致>
+- 失败证据：<失败报告路径 / CI 失败项>
+- 回流目标：<dev-doc / test-plan / test-run / ci>
+- 回流原因：<设计错误 / 测试用例缺陷 / 实现缺陷 / 本地环境或依赖问题 / CI 或流水线问题>
 
 请复制下方命令，在新窗口粘贴发送：
 /prompts:fitp-workflow -devId=<实际开发序号> -reStage=<回流目标>
 ```
 
-回流目标判定：设计错误回到 `dev-doc`；非设计错误（边界条件、参数校验、状态判断疏漏）回到 `implement`；测试流程文档与实现不一致回到 `test-plan`。判定依据不足时用 `AskUserQuestion` 向用户确认，不自行猜测。
+回流目标判定：设计错误回到 `dev-doc`；测试流程或断言不合理回到 `test-plan`；实现缺陷或本地环境 / 依赖问题回到 `test-run`；CI / 依赖 / 流水线配置问题回到 `ci`。判定依据不足时用 `AskUserQuestion` 向用户确认，不自行猜测。
 
 ## 执行约束
 
@@ -114,6 +114,7 @@ python -c "import pathlib,time; p=pathlib.Path('.git/from-issue-to-pr/workflow-a
 - 未通过本命令启动的对话中禁止依赖 Hook 的上下文注入、收尾拦截与工具拦截；单独调用阶段 Skill 时不激活 Hook。
 - 启动检查只在全流程启动与复用 Issue 启动两个入口执行；阶段续跑入口禁止重跑启动检查。
 - 开发序号、分支、项目根目录与工作区只由 `spec-manager` 分配与登记，流程推进禁止自行编号、创建或删除分支；分支状态由各阶段执行前自检，不符时切换到登记分支，切换失败中断。
+- A 需求文档只写入 `docs/dev-docs/.pending/`，由 `spec-manager` 在分配开发信息时迁移；禁止在各阶段自行移动或复制需求文档。
 - 禁止跳过阶段、并行推进两个阶段，或在阶段产物校验未通过时输出续跑命令。
-- 人工门禁（设计终稿确认、真实部署黑盒测试审核等）未通过时中止当前阶段，不输出越过门禁的续跑命令。
+- 人工门禁（设计终稿确认、真实部署黑盒测试审核、PR 语言确认等）未通过时中止当前阶段，不输出越过门禁的续跑命令。
 - 阶段结束输出必须使用上述固定模板：正常块首行为「本阶段已完成」，回流块首行为「本阶段未完成，需回流」，命令前固定输出「请复制下方命令，在新窗口粘贴发送」；正常块只给 `-stage`，回流块只给 `-reStage`。

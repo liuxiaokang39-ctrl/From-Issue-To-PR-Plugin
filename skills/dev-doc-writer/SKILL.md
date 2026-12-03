@@ -1,25 +1,25 @@
 ---
 name: dev-doc-writer
-description: 开发文档阶段：从已确认的需求 Issue 出发，产出经人类确认的状态流转流程图、公有接口契约与开发文档，并明确函数的公开属性与多线程属性。仅在用户显式调用本 Skill（如 `$dev-doc-writer`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发。
+description: 开发文档阶段：从已确认的 A 需求文档出发，产出经人类确认的状态流转流程图、公有接口契约与开发文档，并明确函数的公开属性与多线程属性。仅在用户显式调用本 Skill（如 `$dev-doc-writer`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发。
 compatibility: python3.12+
 metadata:
   author: XK_XK
-  version: 1.2
+  version: 2.0
 ---
 
 # dev-doc-writer
 
-把已确认的 Issue（需求文档）转成经人类确认的状态流转流程图、公有接口契约与可落地的开发文档。
+把已确认的 A 需求文档转成经人类确认的状态流转流程图、公有接口契约与可落地的开发文档。
 
 ## 适用场景
 
-- 适用：仅在用户显式调用本 Skill（如 `$dev-doc-writer`）或由 `/prompts:fitp-workflow` 调度时使用；适用于开发文档阶段（B、C 阶段），输入为已确认的 Issue 本地留档，依次产出状态流转流程图、公有接口契约与开发文档。不因对话中出现相关关键词自动触发。
-- 不适用：需求尚未收敛或未确认（由 `issue-writer` 处理）；任务拆分、编码实现、测试计划与执行、PR 提交等其他阶段（由对应 Skill 处理）。
+- 适用：仅在用户显式调用本 Skill（如 `$dev-doc-writer`）或由 `/prompts:fitp-workflow` 调度时使用；适用于开发文档阶段（B、C 阶段），输入为已确认的 A 需求文档 `docs/dev-docs/<开发序号>/<title>-requirement.md`，依次产出状态流转流程图、公有接口契约与开发文档。不因对话中出现相关关键词自动触发。
+- 不适用：需求尚未收敛或未确认（由 `requirement-confirmer` 处理）；任务拆分、编码实现、测试计划与执行、CI 与 PR 提交等其他阶段（由对应 Skill 处理）。
 
 ## 必要前提
 
-1. **输入必须是已确认的 Issue**：`docs/dev-docs/<开发序号>/` 下存在本次开发的 Issue 本地留档（`<仓库名>-<issue编号>-issue.md`）且已经人类确认。不存在或未确认时，回到 `issue-writer` 阶段，不自行脑补需求。
-2. **开发序号与标题可确定**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值；`<title>` 取 Issue 标题的英文 kebab-case 短名（由中文标题意译、全小写、不含中文），三份产物共用同一短名。登记文件缺失时中断并回到 `spec-manager` 补齐；短名无法确定时用 `AskUserQuestion` 向人类提问。
+1. **输入必须是已确认的 A 需求文档**：`docs/dev-docs/<开发序号>/` 下存在本次开发的 A 需求文档 `<title>-requirement.md` 且已经人类确认。不存在或未确认时，回到 `requirement-confirmer` 阶段，不自行脑补需求。
+2. **开发序号与标题可确定**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值；`<title>` 直接取 A 需求文档文件名中的英文 kebab-case 短名，三份产物共用同一短名。登记文件缺失时中断并回到 `spec-manager` 补齐；短名无法确定时用 `AskUserQuestion` 向人类提问。
 3. **工作区可检查**：登记文件中的工作区目录可读取（只读与读写工作区均可读取，可为空目录）。不满足时中断，使用 `AskUserQuestion` 向人类确认工作区范围后再执行（`INPUT_INVALID`）。
 4. **当前分支为登记分支**：执行前用 `git branch --show-current` 检查当前分支是否为 `docs/dev-docs/<开发序号>/dev-context.md` 登记的「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
 
@@ -50,12 +50,12 @@ metadata:
 
 ## 工作流程
 
-### 1. 读取 Issue，确定标题与开发序号
+### 1. 读取 A 需求文档，确定标题与开发序号
 
-读取 `docs/dev-docs/<开发序号>/` 下的 Issue 本地留档（`<仓库名>-<issue编号>-issue.md`），确认本次开发要完成的需求、期望行为与期望结果。
+读取 `docs/dev-docs/<开发序号>/` 下的 A 需求文档 `<title>-requirement.md`，确认本次开发要完成的需求、期望行为与期望结果。
 
 - `<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值；登记文件缺失时中断并回到 `spec-manager` 补齐。
-- `<title>` 取 Issue 标题意译出的英文 kebab-case 短名（全小写、不含中文），用 `AskUserQuestion` 给出候选短名请人类确认；短名不明确时用 `AskUserQuestion` 向人类提问。
+- `<title>` 直接取 A 需求文档文件名中的英文 kebab-case 短名（全小写、不含中文）；短名不明确时用 `AskUserQuestion` 向人类提问。
 - 后续三份产物共用同一 `<开发序号>` 与 `<title>`。
 
 ### 2. 检查现有代码实现，确认设计起点
@@ -72,14 +72,14 @@ metadata:
 
 ### 3. 设计业务模型与状态流转流程图草稿，并由人类确认
 
-依据 Issue 设计一份能完成全部需求的业务模型与状态流转流程图草稿，至少画出：
+依据 A 需求文档设计一份能完成全部需求的业务模型与状态流转流程图草稿，至少画出：
 
 - **核心实体**：业务对象及其关键属性、实体间关系；
 - **生命周期与状态**：状态集合、每个状态的含义、是否终态、进入条件与退出条件；
 - **事件**：触发状态变化的事件、触发方与触发时机；
 - **流转约束**：允许 / 禁止的流转、并发与幂等要求、异常与超时分支、终态约束。
 
-流程图须覆盖 Issue 中的全部期望行为与期望结果，不得遗漏异常分支。
+流程图须覆盖 A 需求文档中的全部期望行为与期望结果，不得遗漏异常分支。
 
 - 目录：`docs/dev-docs/<开发序号>/`；
 - 命名：`<title>-flowchart.md`。
@@ -90,7 +90,7 @@ metadata:
 - 状态集合与生命周期是否完整，终态是否明确；
 - 每个状态的进入 / 退出条件、触发事件与触发方是否准确；
 - 非法流转、并发、幂等、异常与超时约束是否符合设想；
-- 流程图能否覆盖 Issue 的全部期望结果。
+- 流程图能否覆盖 A 需求文档的全部期望结果。
 
 人类提出修改意见时，直接修改该文件并再次确认，直至人类明确认可。认可后的内容即正式流程图；文件内只保留最新设计，不得并存草稿与修改稿。
 
@@ -127,14 +127,14 @@ metadata:
 - **私有函数**：公有接口契约之外的函数，公开属性一律默认为私有函数。
 - **公有函数**：私有函数中，仅当存在**模块内跨文件调用**需求时，才设为公有函数。
 
-不得新增公有接口契约之外的公有接口。
+不得新增公有接口契约之外的公有接口。函数清单与每个函数的公开属性确定后，用 `AskUserQuestion` 请人类确认（选项为「确认」「需要修改」），未确认不得进入 5.2。
 
 #### 5.2 确定多线程属性
 
 依据需求明确每个函数的多线程属性（普通 / 并发 / 异步）：
 
-- 需求涉及多线程、并发或网络请求 → 逐函数标注；
-- 需求不涉及 → 不作设计，默认普通函数。
+- 需求涉及多线程、并发或网络请求 → 逐函数标注，并用 `AskUserQuestion` 请人类确认（选项为「确认」「需要修改」）；
+- 需求不涉及 → 不作设计，默认普通函数，并用 `AskUserQuestion` 请人类确认「确认不涉及」「需要补充」。未确认不得进入 5.3。
 
 #### 5.3 制作开发文档
 
@@ -171,9 +171,9 @@ python evals/verify_artifacts.py docs/dev-docs/<开发序号>
 
 ```text
 dev_doc_writer(
-  已确认Issue留档: string,           // 必填：docs/dev-docs/<开发序号>/<仓库名>-<issue编号>-issue.md，须已经人类确认
+  已确认需求文档: string,             // 必填：docs/dev-docs/<开发序号>/<title>-requirement.md，须已经人类确认
   开发序号: number,                   // 必填：取自 docs/dev-docs/<开发序号>/dev-context.md 的登记值
-  标题: string,                       // 必填：Issue 标题意译出的英文 kebab-case 短名（全小写、不含中文）
+  标题: string,                       // 必填：取自 A 需求文档文件名的英文 kebab-case 短名（全小写、不含中文）
   现有代码处理方式: "基于现有代码" | "忽略现有代码" | null, // 可选：工作区存在相关实现时必须先用 AskUserQuestion 确认
   人类设计: HumanDesign | null,      // 可选：人类已给出的流程图 / 接口契约 / 开发文档设计；缺省由 AI 依据需求自行设计
 ) -> SkillResult
@@ -195,10 +195,10 @@ SkillError {
 
 | 失败场景 | 判定条件 | 处理动作 |
 | --- | --- | --- |
-| Issue 留档缺失或未确认 | `docs/dev-docs/<开发序号>/` 下不存在本次开发的 Issue 文件，或该 Issue 未经人类确认 | 中断；回到 `issue-writer` 阶段，不自行脑补需求（`INPUT_INVALID`） |
+| A 需求文档缺失或未确认 | `docs/dev-docs/<开发序号>/` 下不存在本次开发的 `<title>-requirement.md`，或该文档未经人类确认 | 中断；回到 `requirement-confirmer` 阶段，不自行脑补需求（`INPUT_INVALID`） |
 | 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在或缺开发序号 | 中断；回到 `spec-manager` 补齐登记文件后再继续（`CONTEXT_MISSING`） |
 | 当前分支不是登记分支 | `git branch --show-current` 与登记「分支名」不一致，且切换失败 | 中断并保留原始报错；提示人类检查分支状态后重试，禁止自行创建分支（`BRANCH_MISMATCH`） |
-| 标题无法确定 | 无法从 Issue 标题归纳出英文 kebab-case 短名 `<title>` | 中断；用 `AskUserQuestion` 向人类询问确认后再继续（`PARAM_UNKNOWN`） |
+| 标题无法确定 | 无法从 A 需求文档文件名得到英文 kebab-case 短名 `<title>` | 中断；用 `AskUserQuestion` 向人类询问确认后再继续（`PARAM_UNKNOWN`） |
 | 现有代码处理方式未确定 | 工作区已存在相关实现，但人类尚未选择「基于现有代码继续设计」或「不考虑现有代码重新设计」 | 中断；用 `AskUserQuestion` 取得人类选择后再继续设计（`EXISTING_CODE_UNCONFIRMED`） |
 | 流程图 / 公有接口契约未经人类确认 | 人类尚未明确认可流程图或公有接口契约终稿 | 中断；用 `AskUserQuestion` 逐项提问，将未决项确定为已决项后再继续（`NOT_CONFIRMED`） |
 | 开发文档与上游不一致 | 开发文档出现流程图或公有接口契约未定义的状态、实体、接口或错误码 | 回退到对应上游环节修订，不在下游补丁式兜底（`INCONSISTENT`） |
@@ -212,13 +212,13 @@ SkillError {
 输入：
 
 ```text
-已确认Issue留档：docs/dev-docs/12/From-Issue-To-PR-Skill-12-issue.md（已确认）
+已确认需求文档：docs/dev-docs/12/order-status-transition-requirement.md（已确认）
 开发序号：12
 标题：order-status-transition
 人类设计：null
 ```
 
-关键步骤：检查工作区无相关实现 → 依据 Issue 设计流程图草稿并确认 → 依据正式流程图确定公有接口契约并确认 → 制作开发文档并确认定稿。
+关键步骤：检查工作区无相关实现 → 依据 A 需求文档设计流程图草稿并确认 → 依据正式流程图确定公有接口契约并确认 → 确认函数清单与公开属性 → 确认多线程属性 → 制作开发文档并确认定稿。
 
 输出：
 
@@ -237,7 +237,7 @@ errors: []
 输入：
 
 ```text
-已确认Issue留档：docs/dev-docs/13/From-Issue-To-PR-Skill-13-issue.md（已确认）
+已确认需求文档：docs/dev-docs/13/refund-approval-requirement.md（已确认）
 开发序号：13
 标题：refund-approval
 人类设计：人类已给出流程图与接口契约（满足需求）
@@ -257,12 +257,12 @@ artifacts: [
 errors: []
 ```
 
-### 示例 3：Issue 未确认（失败）
+### 示例 3：A 需求文档未确认（失败）
 
 输入：
 
 ```text
-已确认Issue留档：（docs/dev-docs/14/ 下无 Issue 文件或未确认）
+已确认需求文档：（docs/dev-docs/14/ 下无 <title>-requirement.md 或未确认）
 ```
 
 输出：
@@ -270,7 +270,7 @@ errors: []
 ```text
 status: failed
 errors: [
-  { code: "INPUT_INVALID", message: "Issue 留档缺失或未确认，已暂停", recoverable: true }
+  { code: "INPUT_INVALID", message: "A 需求文档缺失或未确认，已暂停", recoverable: true }
 ]
-处理动作：中断；回到 issue-writer 阶段确认需求后再进入本阶段
+处理动作：中断；回到 requirement-confirmer 阶段确认需求后再进入本阶段
 ```

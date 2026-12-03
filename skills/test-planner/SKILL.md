@@ -1,10 +1,10 @@
 ---
 name: test-planner
-description: 测试流程编写与资源准备：依据开发文档、需求与真实实现设计单元白盒、集成白盒、真实部署黑盒测试，覆盖工作区全部代码并对公有接口做黑盒验证，产出三份测试流程文档并准备执行所需资源，不执行测试。仅在用户显式调用本 Skill（如 `$test-planner`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发；典型输入为 docs/dev-docs/<开发序号>/ 下的 `<title>-dev-doc.md`、`<title>-flowchart.md`、需求 Issue 与 task-list/。
+description: 测试流程编写与资源准备：依据 A 需求文档、开发文档与真实实现设计单元白盒、集成白盒、真实部署黑盒测试，覆盖工作区全部代码并对公有接口做黑盒验证，产出三份测试流程文档并准备执行所需资源，不执行测试；单元 / 集成 / 部署三层设计均须经用户确认，允许整层跳过并在文档中标注。仅在用户显式调用本 Skill（如 `$test-planner`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发；典型输入为 docs/dev-docs/<开发序号>/ 下的 `<title>-requirement.md`、`<title>-dev-doc.md`、`<title>-flowchart.md` 与 task-list/。
 compatibility: python3.12+
 metadata:
   author: XK_XK
-  version: 1.2
+  version: 1.3
 ---
 
 # test-planner
@@ -13,16 +13,16 @@ metadata:
 
 ## 适用场景
 
-- 适用：仅在用户显式调用本 Skill（如 `$test-planner`）或由 `/prompts:fitp-workflow` 调度时使用；适用于开发文档、流程图、需求 Issue 与任务清单已定稿，需要设计三层测试流程、生成三份测试流程文档并准备测试资源的场景。不因对话中出现相关关键词自动触发。
+- 适用：仅在用户显式调用本 Skill（如 `$test-planner`）或由 `/prompts:fitp-workflow` 调度时使用；适用于 A 需求文档、开发文档、流程图与任务清单已定稿，需要设计三层测试流程、生成三份测试流程文档并准备测试资源的场景。不因对话中出现相关关键词自动触发。
 - 不适用：开发文档或流程图缺失（回到 `dev-doc-writer` 补齐）；任务清单与执行顺序缺失（回到 `task-planner` 补齐）；测试执行与测试报告（由 `test-runner` 处理）；PR 提交（由 `pr-creator` 处理）。
 
 ## 必要前提
 
 1. **开发文档与流程图存在**：`docs/dev-docs/<开发序号>/` 下存在 `<title>-dev-doc.md` 与同目录的 `<title>-flowchart.md`，且内容非空。不满足时中断，回到 `dev-doc-writer` 阶段补齐，不自行脑补测试目标。
-2. **需求 Issue 留档存在**：`docs/dev-docs/<开发序号>/` 下存在 `<仓库名>-<issue编号>-issue.md` 且内容非空。不满足时中断，回到 `issue-writer` 阶段补齐。
+2. **A 需求文档存在**：`docs/dev-docs/<开发序号>/` 下存在 `<title>-requirement.md` 且内容非空。不满足时中断，回到 `requirement-confirmer` 阶段补齐。
 3. **任务清单与执行顺序存在**：`docs/dev-docs/<开发序号>/task-list/` 下存在 `execution-order.md` 与其中引用的任务文件 `<seq>-<task-title>.md`。不满足时中断，回到 `task-planner` 阶段补齐。
 4. **工作区代码可读**：登记文件中的工作区目录存在且可逐文件读取（只读与读写工作区均可读取）。不满足时中断，向人类确认被测工作区范围后再执行。
-5. **开发序号可确定**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值，且与开发文档、流程图、需求 Issue 与 `task-list/` 所在目录一致。登记文件缺失或不一致时中断，回到 `spec-manager` 补齐，不自行编号或向人类另行确认序号。
+5. **开发序号可确定**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值，且与开发文档、流程图、A 需求文档与 `task-list/` 所在目录一致。登记文件缺失或不一致时中断，回到 `spec-manager` 补齐，不自行编号或向人类另行确认序号。
 6. **当前分支为登记分支**：执行前用 `git branch --show-current` 检查当前分支是否为登记的「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
 
 ## 执行约束
@@ -55,7 +55,7 @@ metadata:
 读取以下内容，确定本次对应的开发文档序号：
 
 - 开发文档：`docs/dev-docs/<开发序号>/` 下的 `<title>-dev-doc.md`、同目录 `<title>-flowchart.md`、`task-list/` 下的任务文件与 `task-list/execution-order.md`；
-- 需求：`docs/dev-docs/<开发序号>/` 下的 `<仓库名>-<issue编号>-issue.md`；
+- 需求：`docs/dev-docs/<开发序号>/` 下的 `<title>-requirement.md`；
 - 任务报告：`docs/dev-docs/<开发序号>/task-report/`（若存在）；
 - 工作区代码：逐文件读取被测目录的真实实现。
 
@@ -73,7 +73,7 @@ metadata:
 - **集成白盒**：以函数间调用链与流程图状态流转为粒度，覆盖工作区全部代码，验证模块协作、状态迁移与数据传递；
 - **公有接口黑盒**：对每个公有接口，分别在单元层与集成层追加黑盒场景，只依据公开契约（入参、返回值、错误码）设计，不依赖内部实现。
 
-两层场景集合必须能追溯到工作区的每个文件与函数。无法覆盖的代码按「执行约束」标注原因并交人类确认。场景集合完成且覆盖可追溯后，进入第 4 步。
+两层场景集合必须能追溯到工作区的每个文件与函数。无法覆盖的代码按「执行约束」标注原因并交人类确认。设计完成后，用 `AskUserQuestion` 逐层确认单元白盒与集成白盒（选项为「确认」「需要修改」「整层跳过」）：选择「整层跳过」时，仍保留该层测试流程文档，并在文档中标注跳过原因、影响范围与人类确认结论；确认或跳过结论确定后，进入第 4 步。
 
 **参考文件**：本 Skill 附带 `references/resource-lifecycle-rules.md`（对象销毁时独占资源释放、借用 / 共享引用与释放顺序的测试场景设计）。此处仅**显式声明其存在**；**仅在设计对象销毁或资源释放相关测试场景时才读取该文件内容**，其余阶段不展开其正文。
 
@@ -81,7 +81,7 @@ metadata:
 
 依据开发文档、需求、任务报告与真实实现，设计真实部署形态下的端到端场景：真实启动、真实依赖、真实网络 / 数据库 / 外部服务、真实用户操作路径。黑盒设计只描述外部可观察的输入与结果，不依赖内部函数。
 
-先把「场景列表、执行步骤、期望结果、所需外部资源」告知人类，并使用 `AskUserQuestion` 询问是否有补充内容；经人类审核决定后，按人类结论写入测试文档。未经人类审核，真实部署黑盒测试不得定稿，也不得进入后续步骤。
+先把「场景列表、执行步骤、期望结果、所需外部资源」告知人类，并使用 `AskUserQuestion` 提供「确认」「需要修改」「整层跳过」三个选项；选择「整层跳过」时，仍保留该层测试流程文档，并在文档中标注跳过原因、影响范围与人类确认结论。经人类审核决定后，按人类结论写入测试文档。未经人类审核，真实部署黑盒测试不得定稿，也不得进入后续步骤。
 
 ### 5. 生成测试流程文档
 
@@ -115,7 +115,7 @@ metadata:
 - **资源不可用时先询问人类**：说明不可用的资源项、失败原因与影响范围，并使用 `AskUserQuestion` 询问人类是否需要寻找替代品；未经人类确认，不得自行更换或准备替代资源；
 - **人类确认使用替代品后再准备**：记录原资源、替代资源及替代原因；人类拒绝替代时，说明该资源缺失的影响，不得宣称流程可直接执行。
 
-全部资源项完成上述确认后，进入第 7 步。
+全部资源项完成上述确认后，用 `AskUserQuestion` 请人类确认资源就绪情况（选项为「已就绪，继续」「需要补充」「无法准备」）；选择「无法准备」时中断并说明影响，不得宣称流程可直接执行。人类确认后进入第 7 步。
 
 ### 7. 校验
 
@@ -125,6 +125,7 @@ metadata:
 - 每份文档均按六节组织且无空节，含「工作区范围」覆盖清单，清单中的场景编号与正文场景一一对应；
 - 覆盖清单能追溯到工作区的每个文件与函数，未覆盖项已标注原因并经人类确认；
 - 真实部署黑盒文档记录的人类审核结论与人类确认一致；
+- 被整层跳过的测试层仍保留对应文档，并在文档中标注跳过原因、影响范围与人类确认结论；
 - 「测试所需外部资源」中的全部项已在第 6 步逐项确认可用，替代资源已记录原资源、替代资源与原因；
 - 文档中不含任何执行结果。
 
@@ -147,7 +148,7 @@ test_planner(
   开发序号: string,            // 必填：取自 docs/dev-docs/<开发序号>/dev-context.md 的登记值
   开发文档: string,            // 必填：docs/dev-docs/<开发序号>/<title>-dev-doc.md，须已定稿
   流程图: string,              // 必填：同目录 <title>-flowchart.md，提供状态流转作为集成白盒设计依据
-  需求Issue留档: string,       // 必填：docs/dev-docs/<开发序号>/<仓库名>-<issue编号>-issue.md
+  需求文档: string,            // 必填：docs/dev-docs/<开发序号>/<title>-requirement.md
   任务清单: string,            // 必填：docs/dev-docs/<开发序号>/task-list/execution-order.md 及其引用的任务文件
   任务报告: string | null,     // 可选：docs/dev-docs/<开发序号>/task-report/；缺省视为无任务报告
   人类补充场景: string[] | null, // 可选：真实部署黑盒人类审核时补充的场景；缺省按 AI 设计稿执行审核
@@ -177,11 +178,12 @@ SkillError {
 | 失败场景 | 判定条件 | 处理动作 |
 | --- | --- | --- |
 | 开发文档或流程图缺失 | `docs/dev-docs/<开发序号>/` 下不存在 `<title>-dev-doc.md` 或 `<title>-flowchart.md`，或内容为空 | 中断，不设计测试；回到 `dev-doc-writer` 阶段补齐（`INPUT_INVALID`） |
-| 需求 Issue 留档缺失 | `docs/dev-docs/<开发序号>/` 下不存在 `<仓库名>-<issue编号>-issue.md`，或内容为空 | 中断；回到 `issue-writer` 阶段补齐（`INPUT_INVALID`） |
+| A 需求文档缺失 | `docs/dev-docs/<开发序号>/` 下不存在 `<title>-requirement.md`，或内容为空 | 中断；回到 `requirement-confirmer` 阶段补齐（`INPUT_INVALID`） |
 | 任务清单或执行顺序缺失 | `task-list/` 下不存在 `execution-order.md` 或其引用的任务文件 | 中断；回到 `task-planner` 阶段补齐（`INPUT_INVALID`） |
 | 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或登记的开发序号与文档、需求、`task-list/` 不一致 | 中断；回到 `spec-manager` 补齐登记文件后再执行（`CONTEXT_MISSING`） |
 | 当前分支不是登记分支 | `git branch --show-current` 与登记「分支名」不一致，且切换失败 | 中断并保留原始报错；提示人类检查分支状态后重试，禁止自行创建分支（`BRANCH_MISMATCH`） |
 | 存在无法覆盖的代码 | 单元 / 集成白盒场景无法追溯到某个文件或函数 | 中断该部分定稿；标注原因并用 `AskUserQuestion` 交人类确认，未确认前不得声明覆盖完成（`COVERAGE_GAP`） |
+| 跳过层未标注 | 某测试层被整层跳过，但对应测试流程文档缺失，或文档未标注跳过原因、影响范围与人类确认结论 | 中断该层定稿；补齐文档与标注后再继续（`SKIP_ANNOTATION_MISSING`） |
 | 真实部署黑盒未经人类审核 | 人类尚未对场景列表、执行步骤、期望结果与外部资源给出审核结论 | 中断；测试文档不得定稿，用 `AskUserQuestion` 取得审核结论后再继续（`NOT_REVIEWED`） |
 | 资源不可用或安装失败 | 资源无法获取、安装、启动或连通，或安装命令非零退出 | 中断该项；保留原始报错，说明影响范围并用 `AskUserQuestion` 询问人类是否使用替代品，不得自行替换（`RESOURCE_UNAVAILABLE`） |
 | 沙箱执行能力不可用 | 当前环境无法配置测试所需的沙箱环境（网络、端口或依赖服务），自行配置后仍不可用 | 中断资源准备；提示人类配置沙箱环境后重试，不得跳过资源确认（`SANDBOX_UNAVAILABLE`） |
@@ -199,7 +201,7 @@ SkillError {
 开发序号：001
 开发文档：docs/dev-docs/001/order-system-dev-doc.md
 流程图：docs/dev-docs/001/order-system-flowchart.md
-需求Issue留档：docs/dev-docs/001/From-Issue-To-PR-Skill-12-issue.md
+需求文档：docs/dev-docs/001/order-system-requirement.md
 任务清单：docs/dev-docs/001/task-list/execution-order.md
 任务报告：docs/dev-docs/001/task-report/
 人类补充场景：null
@@ -227,7 +229,7 @@ errors: []
 开发序号：002
 开发文档：docs/dev-docs/002/refund-approval-dev-doc.md
 流程图：docs/dev-docs/002/refund-approval-flowchart.md
-需求Issue留档：docs/dev-docs/002/From-Issue-To-PR-Skill-13-issue.md
+需求文档：docs/dev-docs/002/refund-approval-requirement.md
 任务清单：docs/dev-docs/002/task-list/execution-order.md
 任务报告：null
 人类补充场景：null

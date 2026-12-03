@@ -1,10 +1,10 @@
 ---
 name: implementer
-description: 编码实现阶段：读取开发文档、流程图与任务清单，按执行顺序逐项实现代码改动，逐任务生成任务报告并提交、推送 commit；函数编写遵循函数设计规则，Rust 项目额外遵循 Rust 全局约束；严格遵循清单范围，不做清单之外的重构。仅在用户显式调用本 Skill（如 `$implementer`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发；典型输入为 docs/dev-docs/<开发序号>/ 下的 `<title>-dev-doc.md`、`<title>-flowchart.md` 与 task-list/。
+description: 编码实现阶段：读取开发文档、流程图与任务清单，按执行顺序逐项实现代码改动，逐任务生成任务报告并提交、推送 commit；函数编写遵循函数设计规则，Rust 项目额外遵循 Rust 全局约束，关键 Rust 任务按 references/rust-logging.md 使用 tracing 记录日志；严格遵循清单范围，不做清单之外的重构。仅在用户显式调用本 Skill（如 `$implementer`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发；典型输入为 docs/dev-docs/<开发序号>/ 下的 `<title>-dev-doc.md`、`<title>-flowchart.md` 与 task-list/。
 compatibility: python3.12+
 metadata:
   author: XK_XK
-  version: 1.2
+  version: 1.3
 ---
 
 # implementer
@@ -34,6 +34,8 @@ metadata:
 - 必须：开发规范（`docs/dev-standards/`）只读；开发序号、分支名、项目根目录与工作区一律取自 `docs/dev-docs/<开发序号>/dev-context.md`，只按登记值执行，执行前在项目根目录内按登记分支名自检并切换。
 - 禁止：创建 / 重命名 / 删除开发分支，禁止写入开发规范与开发上下文登记文件；当前分支不是登记分支时，只允许切换到登记分支，切换失败中断；登记值不可用时回到 `spec-manager` 处理。
 - 必须：凡需要向人类提问或确认的环节（信息缺失、失败处理去向等），一律使用 `AskUserQuestion`（或同类选项式接口）给出可选方案，禁止只以纯文本开放式提问；人类可通过「Other」补充选项之外的内容。唯一例外为流程启动时由入口输出的「请描述本次开发计划的需求」。
+- 必须：开发语言为 Rust 且任务属于关键任务（生命周期 / 初始化、业务状态、外部交互、异常处理）时，按 `references/rust-logging.md` 使用 `tracing` 记录日志，覆盖上述场景、脱敏敏感信息，并让错误日志包含错误链与上下文；非关键任务不强制。
+- 必须：任务报告「检查结果」中记录日志检查结论（关键任务是否已按规范记录、敏感信息是否脱敏）；关键任务未记录日志或存在敏感信息泄漏时，不得标记该任务完成。
 - 禁止：开发文档、流程图或任务清单缺失时自行脑补，必须回到对应上游阶段补齐。
 - 禁止：未达到「验收标准」的任务标记完成；任务报告缺失或未覆盖「修改的信息」「修改的文件与文件内位置」「检查结果」三项的，同样不得标记完成。
 - 禁止：跳过 commit 或 push；commit 失败时禁止使用 `--amend`、`--no-verify` 绕过，必须修复后新建 commit。
@@ -46,6 +48,7 @@ metadata:
 - `references/call-relationship-rules.md`（同模块 / 跨模块的方法调用方式与依赖注入约束）：**仅在编写方法间的调用时**读取；
 - `references/resource-lifecycle-rules.md`（对象销毁时独占资源的释放责任、释放顺序与借用 / 共享引用处理）：**仅在编写对象销毁、资源获取或释放相关代码时**读取；
 - `references/rust-global-constraints.md`（Rust 全局约束）：**仅在编写 Rust 代码时**读取；
+- `references/rust-logging.md`（关键 Rust 任务的 tracing 日志规范：覆盖范围、错误链、敏感信息脱敏与检查清单）：**仅在实现关键 Rust 任务、需要编写日志时**读取；
 - `references/GitHub-CLI.md`（gh 命令参考）与 `references/GitHub-submit.md`（Conventional Commits 提交规范与 Git 安全约束）：**仅在执行 git 或 gh 命令时**读取。
 
 ## 工作流程
@@ -91,12 +94,19 @@ metadata:
 
 其他语言暂不提供额外约束文件，沿用第 3 步的函数设计规则。
 
-### 5. 校验
+### 5. Rust 关键任务的日志
+
+Rust 项目中的关键任务（生命周期 / 初始化、业务状态、外部交互、异常处理）须按日志规范使用 `tracing` 记录日志：覆盖上述场景、脱敏敏感信息，错误日志包含错误链与上下文；非关键任务不强制。
+
+**参考文件**：本 Skill 附带 `references/rust-logging.md`（关键 Rust 任务的 tracing 日志规范）。此处仅**显式声明其存在**；**仅在实现关键 Rust 任务、需要编写日志时才读取该文件内容**，其余阶段不展开其正文。
+
+### 6. 校验
 
 全部任务完成后，逐项检查以下内容：
 
 - `task-list/` 下每个任务文件在 `task-report/` 下都有同名任务报告，且报告非空，覆盖「修改的信息」「修改的文件与文件内位置」「检查结果」三项；
 - 每个任务均已对照其「验收标准」通过，且改动只落在任务声明的读写工作区与 `task-report/`；
+- 关键 Rust 任务均已按 `references/rust-logging.md` 记录日志并在任务报告中登记检查结论，无敏感信息泄漏；
 - 每个任务都有对应 commit，且均已 push。
 
 **校验脚本**：本 Skill 附带 `evals/verify_artifacts.py`（校验任务报告的位置、命名与内容非空，且与 `task-list/` 任务文件一一对应）。此处仅**显式声明其存在**；**仅在本步骤**调用该脚本：
@@ -113,6 +123,7 @@ python evals/verify_artifacts.py docs/dev-docs/<开发序号>
 implementer(
   开发序号: string,          // 必填：取自 docs/dev-docs/<开发序号>/dev-context.md 的登记值
   任务分支: string,          // 必填：取自同一登记文件的「分支名」，本阶段全部改动提交于此
+  关键任务: string[] | null, // 可选：需要按日志规范记录 tracing 的任务编号；缺省按任务内容判断
 ) -> SkillResult
 
 SkillResult {
@@ -148,7 +159,8 @@ SkillError {
 | 验收标准未通过          | 任务「验收标准」中任一项核对不通过                                               | 不得标记该任务完成；修正实现后重新验收（`ACCEPTANCE_FAILED`）                                        |
 | commit 或 push 失败 | git / gh 命令非零退出，或提交钩子失败                                         | 中断并保留原始报错；修复问题后新建 commit，禁止 `--amend`、`--no-verify`；push 失败同样不得跳过（`GIT_FAILED`） |
 | 改动涉及 Git 系文件 | 任务或实现需要写入 `.git/`、`.gitignore`、`.gitattributes`、`.gitmodules` 等 Git 系文件 | 中断该任务并还原对 Git 系文件的改动；向人类说明原因，由人类决定后续处理（`GIT_FILE_PROTECTED`） |
-| 产物校验未通过          | 「5. 校验」中任一项不满足，或 `verify_artifacts.py` 以退出码 1 结束                | 本阶段不得收尾；按校验结果回到第 2 步修正后重新校验（`VALIDATION_FAILED`）                                |
+| 关键任务日志缺失或含敏感信息 | 关键 Rust 任务未按 `references/rust-logging.md` 记录日志，或日志包含未脱敏的敏感信息 | 不得标记该任务完成；补齐日志或脱敏后重新验收（`LOGGING_INCOMPLETE`） |
+| 产物校验未通过 | 「6. 校验」中任一项不满足，或 `verify_artifacts.py` 以退出码 1 结束 | 本阶段不得收尾；按校验结果回到第 2 步修正后重新校验（`VALIDATION_FAILED`） |
 
 ## 示例
 

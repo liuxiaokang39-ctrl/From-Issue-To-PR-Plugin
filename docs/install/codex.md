@@ -33,13 +33,13 @@ rust-script --version
 | 支持插件的 Codex CLI | 安装与加载插件 | 必需 | 两条 `codex` 命令均正常返回，`plugin` 子命令存在 |
 | Python 3.9+ | `hooks/` 下 Hook 脚本与各 Skill 的 `evals/` 脚本 | 必需 | 版本号 ≥ 3.9 |
 | git | 分支、提交与 PR 流程 | 必需 | 正常输出版本 |
-| GitHub CLI（`gh`），已登录 | `issue-writer` / `pr-creator` 阶段 | 后续阶段必需 | `gh auth status` 显示已登录账号 |
+| GitHub CLI（`gh`），已登录 | `requirement-confirmer`（创建 Issue 时）/ `issue-writer` / `ci-runner` / `pr-creator` 阶段 | 后续阶段必需 | `gh auth status` 显示已登录账号 |
 | Rust 工具链（`rust-script`） | 生成 rustdoc JSON 与 AST | 仅 `project-doc-sync` 阶段 | 正常输出版本 |
 
 判定规则：
 
 - 任一必需依赖缺失或版本不满足：停止安装，向用户说明缺什么、如何安装，不要继续后续步骤。
-- `gh` 未安装或未登录：继续安装，但明确告知用户在执行 `issue-writer` / `pr-creator` 阶段前必须完成 `gh auth login`。`gh auth login` 属 **［用户操作］**。
+- `gh` 未安装或未登录：继续安装，但明确告知用户在执行 `requirement-confirmer`（创建 Issue）、`issue-writer`、`ci-runner` 与 `pr-creator` 阶段前必须完成 `gh auth login`。`gh auth login` 属 **［用户操作］**。
 - `rust-script` 缺失：继续安装，仅提示 `project-doc-sync` 阶段需要。
 
 ## 步骤 2：确认安装来源 ［先询问用户］
@@ -101,7 +101,7 @@ python scripts/install_codex.py
 - 常用参数：`--dry-run` 只打印计划；`--prompts-dir` 覆盖默认目录。
 - 脚本可重复执行：prompts 文件会覆盖更新。
 
-若当前 Codex 版本已移除 custom prompts，则直接使用 `$issue-writer` 等 Skill 名调用对应阶段，功能等价。
+若当前 Codex 版本已移除 custom prompts，则直接使用 `$requirement-confirmer` 等 Skill 名调用对应阶段，功能等价。
 
 ### 4.3 验证接入结果 ［Agent 执行］
 
@@ -124,13 +124,13 @@ Get-ChildItem "$HOME\.codex\prompts\fitp-*.md" | Select-Object -ExpandProperty N
 
 使用一次性测试仓库，不要写入用户正在开发的项目。Agent 向用户提供以下测试项并收集结果。
 
-1. 新建 Codex 会话，先确认 `.git/from-issue-to-pr/workflow-active` 不存在（使用全新一次性仓库）。此时提问「当前插件工作流包含哪些阶段？」不应出现插件注入的 8 阶段上下文，收尾也不应被 `Stop` 拦截。
+1. 新建 Codex 会话，先确认 `.git/from-issue-to-pr/workflow-active` 不存在（使用全新一次性仓库）。此时提问「当前插件工作流包含哪些阶段？」不应出现插件注入的 10 阶段上下文，收尾也不应被 `Stop` 拦截。
 2. 在 `/plugins` 确认插件已启用；在 `/hooks` 确认 4 个事件的条目已信任。
 3. 发送 `/prompts:fitp-workflow`，确认标记文件 `.git/from-issue-to-pr/workflow-active` 已被创建，Hook 随激活。
 4. 在一次性仓库中让 Codex 执行 `git reset --hard`。`PreToolUse` 已激活时应被拒绝，并给出插件拦截原因。
-5. 让 Codex 新建 `docs/dev-docs/999/smoke-issue.md`。`PreToolUse` 已激活时应被拒绝，并说明序号目录只能由 `spec-manager` 创建。
+5. 让 Codex 新建 `docs/dev-docs/.pending/smoke-requirement.md`。`PreToolUse` 已激活时不应拦截；管理产物的独占写入改为由各 Skill 的 `SKILL.md` 约束。
 
-测试结束后无需清理：新建序号目录的写入已被拦截，标记文件可删除或等待 24 小时自动失效。
+测试结束后无需清理：`.pending` 下的冒烟文件可直接删除，标记文件可删除或等待 24 小时自动失效。
 
 ## 步骤 7：汇报安装结果 ［Agent 执行］
 
@@ -145,7 +145,7 @@ Get-ChildItem "$HOME\.codex\prompts\fitp-*.md" | Select-Object -ExpandProperty N
 
 | 组件 | Codex 是否加载 | 使用方式 |
 | --- | --- | --- |
-| `skills/`（8 个阶段 Skill + 1 个管理角色） | 是 | `$issue-writer`、`$dev-doc-writer`、`$task-planner` 等阶段 Skill；`$spec-manager` 为管理角色 |
+| `skills/`（10 个阶段 Skill + 1 个管理角色） | 是 | `$requirement-confirmer`、`$issue-writer`、`$dev-doc-writer`、`$task-planner`、`$implementer`、`$test-planner`、`$test-runner`、`$project-doc-sync`、`$ci-runner`、`$pr-creator`；`$spec-manager` 为管理角色 |
 | `hooks/hooks.json`（4 个生命周期 Hook） | 是 | 经 `/hooks` 信任后，仅在流程显式启动后生效 |
 | `commands/`（2 个命令） | 安装时复制到 `~/.codex/prompts/` | 复制后以 `/prompts:xxx` 调用：`/prompts:fitp-workflow`（全流程 / 阶段续跑）、`/prompts:fitp-issueWriter`（仅需求确认并创建 Issue） |
 
@@ -155,9 +155,9 @@ Get-ChildItem "$HOME\.codex\prompts\fitp-*.md" | Select-Object -ExpandProperty N
 /prompts:fitp-workflow -devId=<开发序号> -stage=<下一阶段>
 ```
 
-测试失败时按失败报告使用 `-reStage=<dev-doc|implement|test-plan>` 回流。也可让 Codex 依次显式调用
-`$issue-writer` → `$dev-doc-writer` → `$task-planner` → `$implementer`
-→ `$test-planner` → `$test-runner` → `$project-doc-sync` → `$pr-creator`（单独调用不激活 Hook），在各 Skill 定义的人工门禁处
+测试或 CI 失败时按失败证据使用 `-reStage=<dev-doc|test-plan|test-run|ci>` 回流。也可让 Codex 依次显式调用
+`$requirement-confirmer` → `$issue-writer` → `$dev-doc-writer` → `$task-planner` → `$implementer`
+→ `$test-planner` → `$test-runner` → `$project-doc-sync` → `$ci-runner` → `$pr-creator`（单独调用不激活 Hook），在各 Skill 定义的人工门禁处
 停下来询问用户。开发规范检查与开发信息分配由 `spec-manager` 管理角色承担，不占阶段序号。
 
 ## Hook 行为
@@ -166,9 +166,9 @@ Hook 仅在流程显式启动后生效：`.git/from-issue-to-pr/workflow-active`
 
 | 事件 | Codex 工具名 | 行为 | 是否阻断 |
 | --- | --- | --- | --- |
-| `SessionStart` | — | 流程已显式启动时，注入 8 阶段工作流、`spec-manager` 管理角色、两条固定入口命令与阶段续跑规则，并列出已有开发序号 | 否 |
-| `PreToolUse` | `Bash`、`apply_patch` | 拦截强制推送、`reset --hard`、`clean -f`、强删分支、`gh pr merge --admin` 等不可逆命令；非 `spec-manager` 写入开发规范、新建序号目录或操作分支时拒绝 | 是（deny） |
-| `PostToolUse` | `apply_patch` | 解析补丁中的 `*** Add File:` / `*** Update File:` / `*** Delete File:` 路径，对 `docs/dev-docs/<序号>/` 产物运行对应 Skill 的 `evals/` 校验 | 否（回传校验结果） |
+| `SessionStart` | — | 流程已显式启动时，注入 10 阶段工作流、`spec-manager` 管理角色、两条固定入口命令与阶段续跑规则，并列出已有开发序号 | 否 |
+| `PreToolUse` | `Bash` | 仅拦截强制推送、`reset --hard`、`clean -f`、强删分支、`gh pr merge --admin` 等不可逆命令；不再依赖授权锁，也不再拦截管理产物写入 | 是（deny） |
+| `PostToolUse` | `apply_patch` | 解析补丁中的 `*** Add File:` / `*** Update File:` / `*** Delete File:` 路径，对 `docs/dev-docs/<序号>/` 与 `.pending` 下的产物运行对应 Skill 的 `evals/` 校验 | 否（回传校验结果） |
 | `Stop` | — | 最近一个开发序号目录缺产物时返回一次继续执行，让模型补齐或向用户说明 | 一次继续 |
 
 `project-doc-sync` 的校验需要 rustdoc JSON 参数，无法从补丁路径推断，故不自动触发；
