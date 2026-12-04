@@ -54,9 +54,9 @@ python -c "import pathlib,time; p=pathlib.Path('.git/from-issue-to-pr/workflow-a
 - 先按「流程启动门禁」激活 Hook，再校验参数。
 - `-devId` 必填且为正整数；`docs/dev-docs/<devId>/` 与 `docs/dev-docs/<devId>/dev-context.md` 必须存在，且登记内容（开发序号、分支名、项目根目录、工作区表格）齐全、工作区至少一条「读写」。任一项缺失或不存在时中断，禁止自行创建目录、补编号或猜测登记值。
 - `-stage` 与 `-reStage` 互斥，必须且只能出现一个。
-- `-stage` 允许取值：`dev-doc` / `task` / `implement` / `test-plan` / `test-run` / `doc-sync` / `ci` / `pr`；A 阶段只通过无参数启动或携带 Issue 链接进入。
-- `-reStage` 允许取值：`dev-doc` / `test-plan` / `test-run` / `ci`。
-- 使用 `-reStage` 时，执行目标阶段前必须能取得失败证据：本地 `docs/dev-docs/<devId>/test-report/failure-report/` 下的失败报告，或 CI 失败上下文（草稿 PR 编号与 `gh pr checks` 的失败项）。两者都没有时中断，不进入目标阶段。
+- `-stage` 允许取值：`dev-doc` / `task` / `implement` / `review` / `test-plan` / `test-run` / `doc-sync` / `ci` / `pr`；A 阶段只通过无参数启动或携带 Issue 链接进入。
+- `-reStage` 允许取值：`implement` / `dev-doc` / `test-plan` / `test-run` / `ci`。
+- 使用 `-reStage` 时只按回流目标进入对应阶段，不强制要求失败报告或 CI 失败项存在；各阶段产物的存在性由对应 Skill 的 `evals/` 校验，不在命令层拦截。
 - 续跑入口不重跑启动检查、不再询问需求、不复用旧对话中的临时结论；开发序号、分支、项目根目录与工作区只取自开发上下文登记文件，其余输入只取自 `docs/dev-docs/<devId>/` 下的产物与远端 PR。
 
 ### 阶段与 Skill 映射
@@ -68,9 +68,10 @@ python -c "import pathlib,time; p=pathlib.Path('.git/from-issue-to-pr/workflow-a
 | `requirement`（A 阶段，由启动入口进入） | `requirement-confirmer`（Q=是时内部调用 `issue-writer`） | `-stage=dev-doc` |
 | `dev-doc` | `dev-doc-writer` | `-stage=task` |
 | `task` | `task-planner` | `-stage=implement` |
-| `implement` | `implementer` | `-stage=test-plan` |
+| `implement` | `implementer` | `-stage=review` |
+| `review` | `conformance-reviewer` | 通过：`-stage=test-plan`；不通过：按用户选择输出 `-reStage=implement` / `-reStage=dev-doc`，选择「暂不处理」时不输出命令 |
 | `test-plan` | `test-planner` | `-stage=test-run` |
-| `test-run` | `test-runner` | 通过：`-stage=doc-sync`；失败：按回流目标使用 `-reStage` |
+| `test-run` | `test-runner` | 通过：`-stage=doc-sync`（K 修复改动了业务实现代码时先经 `conformance-reviewer` 审查）；失败：按回流目标使用 `-reStage` |
 | `doc-sync` | `project-doc-sync` | `-stage=ci` |
 | `ci` | `ci-runner` | 通过：`-stage=pr`；失败：按回流目标使用 `-reStage` |
 | `pr` | `pr-creator` | 无（全部完成，只汇报并删除 Hook 标记） |
@@ -98,15 +99,17 @@ python -c "import pathlib,time; p=pathlib.Path('.git/from-issue-to-pr/workflow-a
 
 ```text
 本阶段未完成，需回流：<阶段名>
-- 失败证据：<失败报告路径 / CI 失败项>
-- 回流目标：<dev-doc / test-plan / test-run / ci>
-- 回流原因：<设计错误 / 测试用例缺陷 / 实现缺陷 / 本地环境或依赖问题 / CI 或流水线问题>
+- 相关产物（可选）：<失败报告路径 / CI 失败项>
+- 回流目标：<implement / dev-doc / test-plan / test-run / ci>
+- 回流原因：<实现偏离设计（审查不通过）/ 设计错误 / 测试用例缺陷 / 实现缺陷 / 本地环境或依赖问题 / CI 或流水线问题>
 
 请复制下方命令，在新窗口粘贴发送：
 /prompts:fitp-workflow -devId=<实际开发序号> -reStage=<回流目标>
 ```
 
-回流目标判定：设计错误回到 `dev-doc`；测试流程或断言不合理回到 `test-plan`；实现缺陷或本地环境 / 依赖问题回到 `test-run`；CI / 依赖 / 流水线配置问题回到 `ci`。判定依据不足时用 `AskUserQuestion` 向用户确认，不自行猜测。
+`review` 阶段审查不通过时使用「失败回流」模板：首行写「本阶段未完成，需回流：代码符合性审查」，回流目标为用户选择的 `implement` 或 `dev-doc`，回流原因写「实现偏离设计（审查不通过）」；用户选择「暂不处理」时只汇报结论、不输出回流命令。审查通过的下一阶段固定为 `test-plan`，使用「正常推进」模板。`review` 阶段仅在审查不通过且用户选择处理去向时，回流命令的提示语固定为「请在本对话直接输入下方命令」，不建议新开对话——审查结论不落盘，留在当前对话才能保留差异上下文；审查通过时与其余阶段一致，建议在新对话输入下一阶段命令。
+
+回流目标判定：设计错误回到 `dev-doc`；测试流程或断言不合理回到 `test-plan`；实现缺陷或本地环境 / 依赖问题回到 `test-run`；CI / 依赖 / 流水线配置问题回到 `ci`。判定依据不足时用 `AskUserQuestion` 向用户确认，不自行猜测。`conformance-reviewer` 审查不通过属于回流：选择 implementer 修复回到 `implement`（`-reStage=implement`），选择修改设计回到 `dev-doc`（`-reStage=dev-doc`），选择暂不处理时不输出命令。
 
 ## 执行约束
 
@@ -117,4 +120,4 @@ python -c "import pathlib,time; p=pathlib.Path('.git/from-issue-to-pr/workflow-a
 - A 需求文档只写入 `docs/dev-docs/.pending/`，由 `spec-manager` 在分配开发信息时迁移；禁止在各阶段自行移动或复制需求文档。
 - 禁止跳过阶段、并行推进两个阶段，或在阶段产物校验未通过时输出续跑命令。
 - 人工门禁（设计终稿确认、真实部署黑盒测试审核、PR 语言确认等）未通过时中止当前阶段，不输出越过门禁的续跑命令。
-- 阶段结束输出必须使用上述固定模板：正常块首行为「本阶段已完成」，回流块首行为「本阶段未完成，需回流」，命令前固定输出「请复制下方命令，在新窗口粘贴发送」；正常块只给 `-stage`，回流块只给 `-reStage`。
+- 阶段结束输出必须使用上述固定模板：正常块首行为「本阶段已完成」，回流块首行为「本阶段未完成，需回流」，命令前固定输出「请复制下方命令，在新窗口粘贴发送」（`review` 阶段仅在审查不通过且用户选择处理去向时例外，提示语为「请在本对话直接输入下方命令」）；正常块只给 `-stage`，回流块只给 `-reStage`。

@@ -9,12 +9,12 @@ metadata:
 
 # implementer
 
-把已拆分好的任务清单，逐项落成代码改动，并逐任务产出任务报告、提交并推送 commit。本 Skill 位于任务拆分之后、测试与 PR 提交之前，只负责编码实现，不改动开发文档与任务清单。
+把已拆分好的任务清单，逐项落成代码改动，并逐任务产出任务报告、提交并推送 commit。本 Skill 位于任务拆分之后、测试与 PR 提交之前，只负责编码实现，不改动开发文档与任务清单；编码完成后进入代码符合性审查（E2），由 `conformance-reviewer` 核对实现与流程图、开发文档、公有接口契约是否一致，审查通过后才进入测试流程。
 
 ## 适用场景
 
 - 适用：仅在用户显式调用本 Skill（如 `$implementer`）或由 `/prompts:fitp-workflow` 调度时使用；适用于任务清单已定稿，需要按 `execution-order.md` 逐项修改代码、生成任务报告并按任务提交 commit 的场景。不因对话中出现相关关键词自动触发。
-- 不适用：开发文档或流程图缺失（回到 `dev-doc-writer` 补齐）；任务清单与执行顺序缺失（回到 `task-planner` 补齐）；测试计划与测试执行（由 `test-planner`、`test-runner` 处理）；PR 提交（由 `pr-creator` 处理）。
+- 不适用：开发文档或流程图缺失（回到 `dev-doc-writer` 补齐）；任务清单与执行顺序缺失（回到 `task-planner` 补齐）；代码符合性审查（由 `conformance-reviewer` 处理）；测试计划与测试执行（由 `test-planner`、`test-runner` 处理）；PR 提交（由 `pr-creator` 处理）。
 
 ## 必要前提
 

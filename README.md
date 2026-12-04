@@ -1,6 +1,6 @@
 # From Issue To PR
 
-From Issue To PR 是一个 Codex 插件：它把开发者手上模糊的需求，按 10 个固定阶段推进到可合并的 PR，解决「需求到代码之间缺少可追溯产物与统一判定标准」的问题。`spec-manager` 是不占阶段序号的管理角色，负责维护开发规范并一次性分配开发序号、分支与开发工作区。
+From Issue To PR 是一个 Codex 插件：它把开发者手上模糊的需求，按 11 个固定阶段推进到可合并的 PR，解决「需求到代码之间缺少可追溯产物与统一判定标准」的问题。`spec-manager` 是不占阶段序号的管理角色，负责维护开发规范并一次性分配开发序号、分支与开发工作区。
 
 ## 前置条件
 
@@ -39,13 +39,13 @@ From Issue To PR 是一个 Codex 插件：它把开发者手上模糊的需求�
 /prompts:fitp-workflow
 ```
 
-插件先做启动检查，再提示「请描述本次开发计划的需求」；描述后进入 A 阶段，由 `requirement-confirmer` 确认需求并写 `docs/dev-docs/.pending/` 需求文档，询问是否创建 Issue，再由 `issue-writer` 创建 Issue、`spec-manager` 分配开发信息。每个阶段结束时都会给出下一条可复制的续跑命令：
+插件先做启动检查，再提示「请描述本次开发计划的需求」；描述后进入 A 阶段，由 `requirement-confirmer` 确认需求并写 `docs/dev-docs/.pending/` 需求文档，询问是否创建 Issue，再由 `issue-writer` 创建 Issue、`spec-manager` 分配开发信息。编码完成后先由 `conformance-reviewer` 对代码变动做符合性审查（对照流程图、开发文档与公有接口契约，只审查不修改），通过后再进入测试流程。每个阶段结束时都会给出下一条可复制的续跑命令：
 
 ```text
 /prompts:fitp-workflow -devId=<开发序号> -stage=<下一阶段>
 ```
 
-测试或 CI 失败时按失败证据使用 `-reStage=<dev-doc|test-plan|test-run|ci>` 回流。已有 Issue 时可直接续接：
+测试、CI 或代码符合性审查不通过时按回流目标使用 `-reStage=<implement|dev-doc|test-plan|test-run|ci>` 回流。已有 Issue 时可直接续接：
 
 ```text
 /prompts:fitp-workflow <Issue链接>
@@ -56,7 +56,7 @@ From Issue To PR 是一个 Codex 插件：它把开发者手上模糊的需求�
 只想确认需求并创建 Issue，使用独立入口 `/prompts:fitp-issueWriter`；它由 `requirement-confirmer` + `issue-writer` 组成，不调用 `spec-manager`、不分配开发序号，也不生成 Issue 本地留档。
 
 - 开发序号、分支与开发工作区由 `spec-manager` 自动分配与登记，无需手动提供。
-- 阶段续跑命令可直接粘贴到新对话，从下一阶段继续，避免长链路依赖同一上下文。
+- 阶段续跑命令可直接粘贴到新对话，从下一阶段继续，避免长链路依赖同一上下文；审查不通过并选择修复或改设计时例外，回流命令需留在当前对话执行，以保留审查差异上下文。
 
 ## 许可证
 
@@ -73,3 +73,4 @@ From Issue To PR 是一个 Codex 插件：它把开发者手上模糊的需求�
 - **不写本地 Issue / PR 副本与 CI 报告**：Issue 只存在远端；A 需求文档先暂存于 `docs/dev-docs/.pending/`，由 `spec-manager` 迁移；PR 只在远端维护；CI 结果只从 `gh pr checks` 读取。
 - **不支持 Rust 以外的项目文档同步与开发规范生成**：`project-doc-sync` 与 `spec-manager` 本版本仅处理 Rust 项目，其他语言的对应能力不在范围内。
 - **不合并 PR、不绕过 CI**：`ci-runner` 创建或复用同一个草稿 PR 并触发 / 监控 CI，只修复 CI / 依赖 / 流水线配置；`pr-creator` 补全标题正文并转为可评审，CI 未全部通过时不转为可评审；插件还会拦截 `gh pr merge --admin`、强制推送、`reset --hard` 等不可逆操作。
+- **符合性审查只读、不改代码**：`conformance-reviewer` 只对照状态流转流程图、开发文档与公有接口契约审查业务实现代码变动（不含注释），不修改代码或设计，也不写审查报告；差异与结论只在对话中输出，不通过时由用户选择由 `implementer` 修复、由 `test-runner` 修复、修改设计或暂不处理。

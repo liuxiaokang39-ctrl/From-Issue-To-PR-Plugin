@@ -103,6 +103,8 @@ From-Issue-To-PR-Skill/
 │   │                   GitHub-CLI.md, GitHub-submit.md,
 │   │                   resource-lifecycle-rules.md, rust-global-constraints.md,
 │   │                   rust-logging.md}
+│   ├── conformance-reviewer/
+│   │   └── SKILL.md
 │   ├── test-planner/
 │   │   ├── SKILL.md
 │   │   ├── assets/{unit-whitebox-test-process-template.md,
@@ -147,7 +149,7 @@ From-Issue-To-PR-Skill/
 | `hooks/` | 生命周期钩子目录：`hooks.json` 声明事件映射，同目录脚本存放钩子入口与公共库，不放业务逻辑 | 新增或调整 Hook 事件、钩子脚本时 |
 | `scripts/` | 插件级辅助脚本，存放与钩子无关的脚本（如 Codex 安装脚本），不承载业务逻辑 | 新增插件级辅助脚本时 |
 | `commands/` | 用户的阶段入口，正文只声明调用哪个 Skill，不重复 Skill 内规则 | 新增阶段或调整命令参数时 |
-| `skills/` | 10 个阶段 Skill 与 1 个管理角色的实际实现，每个目录内部按 skill目录架构规范组织 | 阶段职责变化时 |
+| `skills/` | 11 个阶段 Skill 与 1 个管理角色的实际实现，每个目录内部按 skill目录架构规范组织 | 阶段职责变化时 |
 | `.agents/plugins/` | 市场登记信息，供分发与发现，不参与运行时加载 | 发布或版本变更时 |
 | `docs/` | 插件自身的规范、架构与安装文档，不放使用者项目的产物 | 规范或架构变化时 |
 | `README.md` | 面向使用者的定位、前置条件、安装与能力边界 | 对外可见行为变化时 |
