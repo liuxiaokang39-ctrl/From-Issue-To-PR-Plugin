@@ -44,7 +44,7 @@ def main() -> int:
         "产物统一落在 docs/dev-docs/<开发序号>/；A 阶段先写 docs/dev-docs/.pending/<title>-requirement.md，由 spec-manager 在分配开发信息时迁移。",
         "固定入口命令共 2 条：/prompts:fitp-workflow（全流程 / 阶段续跑）与 /prompts:fitp-issueWriter（仅需求确认并创建 Issue）。",
         "无参数启动：先做启动检查，再输出「请描述本次开发计划的需求」，随后进入 A 阶段；携带 Issue 链接启动：跳过需求询问，直接复用该 Issue。",
-        "阶段续跑：/prompts:fitp-workflow -devId=<n> -stage=<下一阶段>；失败回流用 -reStage=<implement|dev-doc|test-plan|test-run|ci>，代码符合性审查（review）不通过时按用户选择回流 implement 或 dev-doc；续跑不重跑启动检查、不再询问需求。",
+        "阶段续跑：/prompts:fitp-workflow -devId=<n> -stage=<下一阶段>；失败回流用 -reStage=<implement|dev-doc|test-plan|test-run>，代码符合性审查（review）不通过时按用户选择回流 implement 或 dev-doc；续跑不重跑启动检查、不再询问需求。",
         "单阶段也可直接调用对应 Skill（如 $requirement-confirmer）；阶段结束按提示复制续跑命令到新对话继续。",
     ]
     recent = _recent_indexes(project_dir)

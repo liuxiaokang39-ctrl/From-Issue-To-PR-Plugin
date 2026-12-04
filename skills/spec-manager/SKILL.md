@@ -21,7 +21,7 @@ metadata:
 1. **执行模式可判定**：本次调用是「启动检查（bootstrap）」还是「开发信息分配（allocate）」。无法判定时必须用 `AskUserQuestion` 询问用户（选项为「启动检查」「开发信息分配」），不得自行猜测。
 2. **项目语言可判定**：项目根存在 `Cargo.toml`，或用户明确确认本项目为 Rust 项目；无法判定时必须用 `AskUserQuestion` 询问用户（选项为「Rust」「其他语言」）。判定为其他语言时不满足，见「失败处理」的 `UNSUPPORTED_LANGUAGE`。
 3. **项目是可用的 git 仓库**：`git rev-parse --show-toplevel` 能返回仓库根目录；不能返回时中断，提示用户先初始化或修正 git 仓库。
-4. **开发信息分配模式已有已确认的 A 需求文档**：存在 `docs/dev-docs/.pending/<title>-requirement.md`，或已迁移的 `docs/dev-docs/<开发序号>/<title>-requirement.md`，且能确认本次开发的 A 需求文档标题；Issue 为可选，Q=是时另有 `requirement-confirmer` 返回的远端 Issue 链接。不满足时中断并回流 `requirement-confirmer`（`REQUIREMENT_MISSING`）。
+4. **开发信息分配模式已有已确认的 A 需求文档**：存在 `docs/dev-docs/.pending/<title>-requirement.md`，或已迁移的 `docs/dev-docs/<开发序号>/<title>-requirement.md`，且能确认本次开发的 A 需求文档标题；Issue 为可选，Q=是时另有 `requirement-confirmer` 返回的远端 Issue 链接。不满足时中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后，重新执行本阶段（`REQUIREMENT_MISSING`）。
 5. **项目目录可扫描**：`git rev-parse --show-toplevel` 返回仓库根目录后，可列出项目根目录内的目录结构，用于提出工作区候选清单。不满足时中断并保留原始报错（`REPO_INVALID`）。
 6. **开发信息分配模式下两份规范已存在**：`docs/dev-standards/rust-coding-standards.md` 与 `docs/dev-standards/project-architecture-standards.md` 均已由流程启动时的启动检查生成；缺失时中断，先执行启动检查（`SPEC_MISSING`）。
 
@@ -58,7 +58,7 @@ metadata:
 - 判定本次调用为「启动检查」还是「开发信息分配」；无法判定时用 `AskUserQuestion` 询问用户。
 - 确认项目根：`git rev-parse --show-toplevel` 返回仓库根目录；读取 `Cargo.toml` 或经用户确认语言为 Rust，否则中断（`UNSUPPORTED_LANGUAGE` / `REPO_INVALID`）。
 - 记录已有产物：`docs/dev-standards/rust-coding-standards.md`、`docs/dev-standards/project-architecture-standards.md` 是否存在；`docs/dev-docs/` 下已有开发序号目录；创建 `docs/dev-standards/migration-info/`（不存在时）。
-- 开发信息分配模式下确认 A 需求文档：`docs/dev-docs/.pending/<title>-requirement.md` 或已迁移的 `<开发序号>/<title>-requirement.md`；两者都不存在时中断并回流 `requirement-confirmer`（`REQUIREMENT_MISSING`）。
+- 开发信息分配模式下确认 A 需求文档：`docs/dev-docs/.pending/<title>-requirement.md` 或已迁移的 `<开发序号>/<title>-requirement.md`；两者都不存在时中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后，重新执行本阶段（`REQUIREMENT_MISSING`）。
 
 进入下一步的判定条件：执行模式已判定；启动检查模式进入第 2 步，开发信息分配模式跳过第 2～4 步、直接进入第 5 步。
 
@@ -188,7 +188,7 @@ SkillError {
 | 非 Rust 项目 | 项目根无 `Cargo.toml`，且用户确认为其他语言 | 中断；说明本版本仅支持 Rust，不生成任何规范文档（`UNSUPPORTED_LANGUAGE`） |
 | 执行模式无法判定 | 用户未明确本次是启动检查还是开发信息分配 | 中断；用 `AskUserQuestion` 询问（「启动检查」「开发信息分配」）后再继续（`MODE_UNKNOWN`） |
 | git 仓库不可用 | `git rev-parse --show-toplevel` 失败或返回空 | 中断并保留原始报错；提示用户检查仓库后重试（`REPO_INVALID`） |
-| 缺少 A 需求文档 | 分配模式下 `.pending` 与 `<开发序号>` 目录下都不存在 `<title>-requirement.md` | 中断并回流 `requirement-confirmer`；不创建任何开发产物（`REQUIREMENT_MISSING`） |
+| 缺少 A 需求文档 | 分配模式下 `.pending` 与 `<开发序号>` 目录下都不存在 `<title>-requirement.md` | 中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后重新执行本阶段；不创建任何开发产物（`REQUIREMENT_MISSING`） |
 | A 需求文档迁移失败 | `.pending/<title>-requirement.md` 无法复制到 `<开发序号>/`，或迁移后原文件未删除 | 中断并保留原文件；提示用户检查目录权限后重试，禁止只删除不迁移（`MIGRATION_FAILED`） |
 | 开发规范缺失 | 分配模式下两份规范文档缺失 | 中断；先执行启动检查生成规范，再重新分配（`SPEC_MISSING`） |
 | 目录架构方案未确认 | 项目无目录架构，且用户未选择推荐方案或自述方案 | 中断；用 `AskUserQuestion` 给出方案选项，确认后再写入（`DESIGN_UNCONFIRMED`） |

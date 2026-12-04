@@ -14,13 +14,13 @@ metadata:
 ## 适用场景
 
 - 适用：仅在用户显式调用本 Skill（如 `$implementer`）或由 `/prompts:fitp-workflow` 调度时使用；适用于任务清单已定稿，需要按 `execution-order.md` 逐项修改代码、生成任务报告并按任务提交 commit 的场景。不因对话中出现相关关键词自动触发。
-- 不适用：开发文档或流程图缺失（回到 `dev-doc-writer` 补齐）；任务清单与执行顺序缺失（回到 `task-planner` 补齐）；代码符合性审查（由 `conformance-reviewer` 处理）；测试计划与测试执行（由 `test-planner`、`test-runner` 处理）；PR 提交（由 `pr-creator` 处理）。
+- 不适用：开发文档或流程图缺失（由 `dev-doc-writer` 补齐）；任务清单与执行顺序缺失（使用 `-stage=task` 补齐）；代码符合性审查（由 `conformance-reviewer` 处理）；测试计划与测试执行（由 `test-planner`、`test-runner` 处理）；PR 提交（由 `pr-creator` 处理）。
 
 ## 必要前提
 
 1. **开发文档与流程图存在**：`docs/dev-docs/<开发序号>/` 下存在 `<title>-dev-doc.md` 与同目录的 `<title>-flowchart.md`，且内容非空。不满足时中断，回到 `dev-doc-writer` 阶段补齐，不自行脑补设计。
-2. **任务清单与执行顺序存在**：`docs/dev-docs/<开发序号>/task-list/` 下存在 `execution-order.md` 与其中引用的任务文件 `<seq>-<task-title>.md`。不满足时中断，回到 `task-planner` 阶段补齐。
-3. **开发序号已登记**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值，且与 `task-list/` 目录一致。登记文件缺失或与任务目录不一致时中断，回到 `spec-manager` 补齐，不得自行编号。
+2. **任务清单与执行顺序存在**：`docs/dev-docs/<开发序号>/task-list/` 下存在 `execution-order.md` 与其中引用的任务文件 `<seq>-<task-title>.md`。不满足时中断；使用 `-stage=task` 补齐任务清单后重新执行本阶段。
+3. **开发序号已登记**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值，且与 `task-list/` 目录一致。登记文件缺失或与任务目录不一致时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段，不得自行编号。
 4. **git 与 gh 可用，分支为登记分支**：`git status` 与 `gh auth status` 均可成功执行，登记文件指定的项目根目录与分支可用；执行前在项目根目录内用 `git branch --show-current` 检查当前分支是否为登记「分支名」，不是时切换到该分支，切换失败则中断。不满足时中断并提示人类配置后重试，不得跳过提交或 push。
 
 ## 执行约束
@@ -32,7 +32,7 @@ metadata:
 - 必须：任务报告固定写入 `docs/dev-docs/<开发序号>/task-report/`，除代码产物与任务报告外不新增其他文件或目录。
 - 禁止：在 `main` 分支上 commit 或 push；本阶段全部改动提交在登记文件指定的分支上。
 - 必须：开发规范（`docs/dev-standards/`）只读；开发序号、分支名、项目根目录与工作区一律取自 `docs/dev-docs/<开发序号>/dev-context.md`，只按登记值执行，执行前在项目根目录内按登记分支名自检并切换。
-- 禁止：创建 / 重命名 / 删除开发分支，禁止写入开发规范与开发上下文登记文件；当前分支不是登记分支时，只允许切换到登记分支，切换失败中断；登记值不可用时回到 `spec-manager` 处理。
+- 禁止：创建 / 重命名 / 删除开发分支，禁止写入开发规范与开发上下文登记文件；当前分支不是登记分支时，只允许切换到登记分支，切换失败中断；登记值不可用时中断；由用户显式调用 `$spec-manager` 补齐或修正登记信息后重新执行本阶段。
 - 必须：凡需要向人类提问或确认的环节（信息缺失、失败处理去向等），一律使用 `AskUserQuestion`（或同类选项式接口）给出可选方案，禁止只以纯文本开放式提问；人类可通过「Other」补充选项之外的内容。唯一例外为流程启动时由入口输出的「请描述本次开发计划的需求」。
 - 必须：开发语言为 Rust 且任务属于关键任务（生命周期 / 初始化、业务状态、外部交互、异常处理）时，按 `references/rust-logging.md` 使用 `tracing` 记录日志，覆盖上述场景、脱敏敏感信息，并让错误日志包含错误链与上下文；非关键任务不强制。
 - 必须：任务报告「检查结果」中记录日志检查结论（关键任务是否已按规范记录、敏感信息是否脱敏）；关键任务未记录日志或存在敏感信息泄漏时，不得标记该任务完成。
@@ -57,7 +57,7 @@ metadata:
 
 读取 `docs/dev-docs/<开发序号>/` 下本次任务的开发文档与流程图，即 `<title>-dev-doc.md` 与同目录的 `<title>-flowchart.md`，据此了解本次任务的全貌；再读取 `task-list/` 下的 `execution-order.md`。
 
-开发文档或流程图缺失时，回到 `dev-doc-writer` 阶段补齐；任务清单或执行顺序缺失时，回到 `task-planner` 阶段补齐，均不自行脑补设计。三者均存在且可读时，进入第 2 步。
+开发文档或流程图缺失时，由 `dev-doc-writer` 补齐；任务清单或执行顺序缺失时，使用 `-stage=task` 补齐，均不自行脑补设计。三者均存在且可读时，进入第 2 步。
 
 ### 2. 按执行顺序逐项实现
 
@@ -150,10 +150,10 @@ SkillError {
 | 失败场景             | 判定条件                                                            | 处理动作                                                                            |
 | ---------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | 开发文档或流程图缺失       | `docs/dev-docs/<开发序号>/` 下不存在 `<title>-dev-doc.md` 或 `<title>-flowchart.md`，或内容为空 | 中断，不改动代码；回到 `dev-doc-writer` 阶段补齐（`DEV_DOC_MISSING`）                            |
-| 任务清单或执行顺序缺失      | `task-list/` 下不存在 `execution-order.md`，或其中引用的任务文件缺失                        | 中断，不改动代码；回到 `task-planner` 阶段补齐（`TASK_LIST_MISSING`）                            |
-| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或登记的开发序号与 `task-list/` 目录不一致 | 中断；回到 `spec-manager` 补齐登记文件后再执行（`CONTEXT_MISSING`） |
+| 任务清单或执行顺序缺失      | `task-list/` 下不存在 `execution-order.md`，或其中引用的任务文件缺失                        | 中断，不改动代码；使用 `-stage=task` 补齐任务清单后重新执行本阶段（`TASK_LIST_MISSING`）                            |
+| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或登记的开发序号与 `task-list/` 目录不一致 | 中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`） |
 | git 或 gh 不可用     | `git status` 或 `gh auth status` 报错，或登记文件指定的项目根目录 / 分支不可用               | 中断并保留原始报错；提示人类配置 git / gh 后重试，禁止跳过提交或 push（`GIT_UNAVAILABLE`）                   |
-| 登记工作区不可用         | 登记文件指定的项目根目录或分支不存在、无法进入或与当前仓库不一致 | 中断；回到 `spec-manager` 修复登记值后再执行，禁止自行创建工作区（`WORKSPACE_UNAVAILABLE`）       |
+| 登记工作区不可用         | 登记文件指定的项目根目录或分支不存在、无法进入或与当前仓库不一致 | 中断；由用户显式调用 `$spec-manager` 修复登记信息后重新执行本阶段，禁止自行创建工作区（`WORKSPACE_UNAVAILABLE`）       |
 | 当前分支不是登记分支 | `git branch --show-current` 与登记「分支名」不一致，且切换失败 | 中断并保留原始报错；提示人类检查分支状态后重试，禁止自行创建分支（`BRANCH_MISMATCH`） |
 | 改动越界             | 改动出现在只读工作区、任务声明的工作区之外或 `task-report/` 之外                        | 中断；回退越界改动后重新实现该任务（`OUT_OF_SCOPE_CHANGE`）                                        |
 | 验收标准未通过          | 任务「验收标准」中任一项核对不通过                                               | 不得标记该任务完成；修正实现后重新验收（`ACCEPTANCE_FAILED`）                                        |
@@ -202,6 +202,6 @@ status: failed
 errors: [
   { code: "TASK_LIST_MISSING", message: "docs/dev-docs/001/task-list/ 下不存在 execution-order.md，已暂停", recoverable: true }
 ]
-处理动作：中断；回到 task-planner 阶段补齐任务清单后再进入本阶段
+处理动作：中断；使用 `-stage=task` 补齐任务清单后，重新执行本阶段
 ```
 

@@ -45,7 +45,7 @@ From Issue To PR 是一个 Codex 插件：它把开发者手上模糊的需求�
 /prompts:fitp-workflow -devId=<开发序号> -stage=<下一阶段>
 ```
 
-测试、CI 或代码符合性审查不通过时按回流目标使用 `-reStage=<implement|dev-doc|test-plan|test-run|ci>` 回流。已有 Issue 时可直接续接：
+测试、CI 或代码符合性审查不通过时按回流目标使用 `-reStage=<implement|dev-doc|test-plan|test-run>` 回流。已有 Issue 时可直接续接：
 
 ```text
 /prompts:fitp-workflow <Issue链接>

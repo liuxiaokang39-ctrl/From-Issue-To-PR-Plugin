@@ -155,7 +155,7 @@ Get-ChildItem "$HOME\.codex\prompts\fitp-*.md" | Select-Object -ExpandProperty N
 /prompts:fitp-workflow -devId=<开发序号> -stage=<下一阶段>
 ```
 
-测试、CI 或代码符合性审查不通过时按回流目标使用 `-reStage=<implement|dev-doc|test-plan|test-run|ci>` 回流；审查不通过并选择处理去向时，回流命令应在当前对话执行（审查结论不落盘）。也可让 Codex 依次显式调用
+测试、CI 或代码符合性审查不通过时按回流目标使用 `-reStage=<implement|dev-doc|test-plan|test-run>` 回流；审查不通过并选择处理去向时，回流命令应在当前对话执行（审查结论不落盘）。也可让 Codex 依次显式调用
 `$requirement-confirmer` → `$issue-writer` → `$dev-doc-writer` → `$task-planner` → `$implementer`
 → `$conformance-reviewer` → `$test-planner` → `$test-runner` → `$project-doc-sync` → `$ci-runner` → `$pr-creator`（单独调用不激活 Hook），在各 Skill 定义的人工门禁处
 停下来询问用户。开发规范检查与开发信息分配由 `spec-manager` 管理角色承担，不占阶段序号。

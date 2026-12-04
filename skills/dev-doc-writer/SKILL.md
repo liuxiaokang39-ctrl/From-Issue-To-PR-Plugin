@@ -18,8 +18,8 @@ metadata:
 
 ## 必要前提
 
-1. **输入必须是已确认的 A 需求文档**：`docs/dev-docs/<开发序号>/` 下存在本次开发的 A 需求文档 `<title>-requirement.md` 且已经人类确认。不存在或未确认时，回到 `requirement-confirmer` 阶段，不自行脑补需求。
-2. **开发序号与标题可确定**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值；`<title>` 直接取 A 需求文档文件名中的英文 kebab-case 短名，三份产物共用同一短名。登记文件缺失时中断并回到 `spec-manager` 补齐；短名无法确定时用 `AskUserQuestion` 向人类提问。
+1. **输入必须是已确认的 A 需求文档**：`docs/dev-docs/<开发序号>/` 下存在本次开发的 A 需求文档 `<title>-requirement.md` 且已经人类确认。不存在或未确认时中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后重新执行本阶段，不自行脑补需求。
+2. **开发序号与标题可确定**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值；`<title>` 直接取 A 需求文档文件名中的英文 kebab-case 短名，三份产物共用同一短名。登记文件缺失时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段；短名无法确定时用 `AskUserQuestion` 向人类提问。
 3. **工作区可检查**：登记文件中的工作区目录可读取（只读与读写工作区均可读取，可为空目录）。不满足时中断，使用 `AskUserQuestion` 向人类确认工作区范围后再执行（`INPUT_INVALID`）。
 4. **当前分支为登记分支**：执行前用 `git branch --show-current` 检查当前分支是否为 `docs/dev-docs/<开发序号>/dev-context.md` 登记的「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
 
@@ -54,7 +54,7 @@ metadata:
 
 读取 `docs/dev-docs/<开发序号>/` 下的 A 需求文档 `<title>-requirement.md`，确认本次开发要完成的需求、期望行为与期望结果。
 
-- `<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值；登记文件缺失时中断并回到 `spec-manager` 补齐。
+- `<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值；登记文件缺失时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段。
 - `<title>` 直接取 A 需求文档文件名中的英文 kebab-case 短名（全小写、不含中文）；短名不明确时用 `AskUserQuestion` 向人类提问。
 - 后续三份产物共用同一 `<开发序号>` 与 `<title>`。
 
@@ -195,8 +195,8 @@ SkillError {
 
 | 失败场景 | 判定条件 | 处理动作 |
 | --- | --- | --- |
-| A 需求文档缺失或未确认 | `docs/dev-docs/<开发序号>/` 下不存在本次开发的 `<title>-requirement.md`，或该文档未经人类确认 | 中断；回到 `requirement-confirmer` 阶段，不自行脑补需求（`INPUT_INVALID`） |
-| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在或缺开发序号 | 中断；回到 `spec-manager` 补齐登记文件后再继续（`CONTEXT_MISSING`） |
+| A 需求文档缺失或未确认 | `docs/dev-docs/<开发序号>/` 下不存在本次开发的 `<title>-requirement.md`，或该文档未经人类确认 | 中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后重新执行本阶段，不自行脑补需求（`INPUT_INVALID`） |
+| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在或缺开发序号 | 中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`） |
 | 当前分支不是登记分支 | `git branch --show-current` 与登记「分支名」不一致，且切换失败 | 中断并保留原始报错；提示人类检查分支状态后重试，禁止自行创建分支（`BRANCH_MISMATCH`） |
 | 标题无法确定 | 无法从 A 需求文档文件名得到英文 kebab-case 短名 `<title>` | 中断；用 `AskUserQuestion` 向人类询问确认后再继续（`PARAM_UNKNOWN`） |
 | 现有代码处理方式未确定 | 工作区已存在相关实现，但人类尚未选择「基于现有代码继续设计」或「不考虑现有代码重新设计」 | 中断；用 `AskUserQuestion` 取得人类选择后再继续设计（`EXISTING_CODE_UNCONFIRMED`） |
@@ -272,5 +272,5 @@ status: failed
 errors: [
   { code: "INPUT_INVALID", message: "A 需求文档缺失或未确认，已暂停", recoverable: true }
 ]
-处理动作：中断；回到 requirement-confirmer 阶段确认需求后再进入本阶段
+处理动作：中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后，重新执行本阶段
 ```

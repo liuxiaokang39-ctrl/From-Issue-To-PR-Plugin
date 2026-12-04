@@ -18,7 +18,7 @@ metadata:
 
 ## 必要前提
 
-1. **A 需求文档已确认**：存在 `docs/dev-docs/.pending/<title>-requirement.md` 或已迁移的 `docs/dev-docs/<开发序号>/<title>-requirement.md`，且已经用户确认；不满足时中断，回到 `requirement-confirmer` 阶段补齐（`INPUT_INVALID`）。
+1. **A 需求文档已确认**：存在 `docs/dev-docs/.pending/<title>-requirement.md` 或已迁移的 `docs/dev-docs/<开发序号>/<title>-requirement.md`，且已经用户确认；不满足时中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后重新执行本阶段（`INPUT_INVALID`）。
 2. **远端仓库类型可判断**：能确认项目远端是主仓库还是 fork 仓库；无法判断或没有远端仓库时，须先用 `AskUserQuestion` 向用户提问，选项至少包含「主仓库」「fork 仓库」「没有远端仓库」（`REPO_UNKNOWN`）。
 3. **gh CLI 可用**：执行 `gh auth status` 能确认已登录认证；未安装或未认证时，用 `AskUserQuestion` 向用户提问，选项为「安装/认证后重试」「暂不创建」（`AUTH_FAILED`）。
 
@@ -50,7 +50,7 @@ metadata:
 - 正文只包含已确认的范围边界、背景与目标、需求与验收标准；
 - 不添加 A 需求文档之外的字段或章节。
 
-A 需求文档缺失或内容为空时，中断并回到 `requirement-confirmer`（`INPUT_INVALID`）。
+A 需求文档缺失或内容为空时中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后重新执行本阶段（`INPUT_INVALID`）。
 
 ### 2. 请用户确认 Issue 正文
 
@@ -118,7 +118,7 @@ SkillError {
 
 | 失败场景 | 判定条件 | 处理动作 |
 | --- | --- | --- |
-| A 需求文档缺失 | 两份约定路径下都不存在 `<title>-requirement.md`，或内容为空 | 中断；回到 `requirement-confirmer` 阶段补齐（`INPUT_INVALID`） |
+| A 需求文档缺失 | 两份约定路径下都不存在 `<title>-requirement.md`，或内容为空 | 中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后重新执行本阶段（`INPUT_INVALID`） |
 | 用户暂不创建 | 用户在 Issue 正文确认时选择「暂不创建」 | 结束本阶段，不创建 Issue；返回 `USER_CANCELLED`（`USER_CANCELLED`） |
 | gh 认证失败 | `gh auth status` 未认证，或 `gh issue create` 因认证报错 | 中断并保留原始报错；用 `AskUserQuestion` 询问用户选择「安装/认证后重试」或「暂不创建」（`AUTH_FAILED`） |
 | `gh issue create` 失败 | 命令非零退出、网络或权限错误 | 重试一次；仍失败则中断，保留原始报错，提示用户改为手动创建（`CREATE_FAILED`） |

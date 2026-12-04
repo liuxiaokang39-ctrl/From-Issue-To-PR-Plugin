@@ -55,7 +55,7 @@ python -c "import pathlib,time; p=pathlib.Path('.git/from-issue-to-pr/workflow-a
 - `-devId` 必填且为正整数；`docs/dev-docs/<devId>/` 与 `docs/dev-docs/<devId>/dev-context.md` 必须存在，且登记内容（开发序号、分支名、项目根目录、工作区表格）齐全、工作区至少一条「读写」。任一项缺失或不存在时中断，禁止自行创建目录、补编号或猜测登记值。
 - `-stage` 与 `-reStage` 互斥，必须且只能出现一个。
 - `-stage` 允许取值：`dev-doc` / `task` / `implement` / `review` / `test-plan` / `test-run` / `doc-sync` / `ci` / `pr`；A 阶段只通过无参数启动或携带 Issue 链接进入。
-- `-reStage` 允许取值：`implement` / `dev-doc` / `test-plan` / `test-run` / `ci`。
+- `-reStage` 允许取值：`implement` / `dev-doc` / `test-plan` / `test-run`。
 - 使用 `-reStage` 时只按回流目标进入对应阶段，不强制要求失败报告或 CI 失败项存在；各阶段产物的存在性由对应 Skill 的 `evals/` 校验，不在命令层拦截。
 - 续跑入口不重跑启动检查、不再询问需求、不复用旧对话中的临时结论；开发序号、分支、项目根目录与工作区只取自开发上下文登记文件，其余输入只取自 `docs/dev-docs/<devId>/` 下的产物与远端 PR。
 
@@ -100,8 +100,8 @@ python -c "import pathlib,time; p=pathlib.Path('.git/from-issue-to-pr/workflow-a
 ```text
 本阶段未完成，需回流：<阶段名>
 - 相关产物（可选）：<失败报告路径 / CI 失败项>
-- 回流目标：<implement / dev-doc / test-plan / test-run / ci>
-- 回流原因：<实现偏离设计（审查不通过）/ 设计错误 / 测试用例缺陷 / 实现缺陷 / 本地环境或依赖问题 / CI 或流水线问题>
+- 回流目标：<implement / dev-doc / test-plan / test-run>
+- 回流原因：<实现偏离设计（审查不通过）/ 设计错误 / 测试用例缺陷 / 实现缺陷>
 
 请复制下方命令，在新窗口粘贴发送：
 /prompts:fitp-workflow -devId=<实际开发序号> -reStage=<回流目标>
@@ -109,7 +109,19 @@ python -c "import pathlib,time; p=pathlib.Path('.git/from-issue-to-pr/workflow-a
 
 `review` 阶段审查不通过时使用「失败回流」模板：首行写「本阶段未完成，需回流：代码符合性审查」，回流目标为用户选择的 `implement` 或 `dev-doc`，回流原因写「实现偏离设计（审查不通过）」；用户选择「暂不处理」时只汇报结论、不输出回流命令。审查通过的下一阶段固定为 `test-plan`，使用「正常推进」模板。`review` 阶段仅在审查不通过且用户选择处理去向时，回流命令的提示语固定为「请在本对话直接输入下方命令」，不建议新开对话——审查结论不落盘，留在当前对话才能保留差异上下文；审查通过时与其余阶段一致，建议在新对话输入下一阶段命令。
 
-回流目标判定：设计错误回到 `dev-doc`；测试流程或断言不合理回到 `test-plan`；实现缺陷或本地环境 / 依赖问题回到 `test-run`；CI / 依赖 / 流水线配置问题回到 `ci`。判定依据不足时用 `AskUserQuestion` 向用户确认，不自行猜测。`conformance-reviewer` 审查不通过属于回流：选择 implementer 修复回到 `implement`（`-reStage=implement`），选择修改设计回到 `dev-doc`（`-reStage=dev-doc`），选择暂不处理时不输出命令。
+回流目标判定：按发现阶段区分。测试执行（`test-runner`）阶段：实现缺陷（K）与本地环境 / 依赖问题（R1）由 `test-runner` 就地修复并复测，不输出回流命令；测试 / 用例缺陷（F）回到 `test-plan`（`-reStage=test-plan`），设计缺陷（C）回到 `dev-doc`（`-reStage=dev-doc`）。CI（`ci-runner`）阶段：业务实现缺陷（K）回到 `test-run`（`-reStage=test-run`）；测试 / 用例缺陷（F）回到 `test-plan`；设计缺陷（C）回到 `dev-doc`；CI / 依赖 / 流水线配置问题（R2）由 `ci-runner` 就地修复并重新等待 CI，不输出回流命令。`conformance-reviewer` 审查不通过属于回流：选择 implementer 修复回到 `implement`（`-reStage=implement`），选择修改设计回到 `dev-doc`（`-reStage=dev-doc`），选择暂不处理时不输出命令。判定依据不足时用 `AskUserQuestion` 向用户确认，不自行猜测。
+
+### 非阶段回流与命令产出
+
+`spec-manager`、`requirement-confirmer`、`task-planner` 不作为 `-reStage` 目标；对应失败按下列方式人工恢复后，重新执行原阶段命令：
+
+| 回流目标 | 触发场景 | 操作方式 |
+| --- | --- | --- |
+| `spec-manager` | 开发上下文登记缺失或不一致 | 由用户显式调用 `$spec-manager` 补齐或修正登记信息，再重新执行原阶段命令 |
+| `requirement-confirmer` | A 需求文档缺失或未确认 | 由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档；已有开发序号时再由 `$spec-manager` 归档，然后重新执行原阶段命令 |
+| `task-planner` | 任务清单或执行顺序缺失 | 使用 `-stage=task` 重新进入任务拆分补齐，再重跑原阶段命令 |
+
+回流命令由结束阶段的 Skill 输出：`test-runner` 输出其 F / C（含其触发的 E2 不通过）对应命令；`ci-runner` 输出其 K / F / C（含其触发的 E2 不通过）对应命令；`conformance-reviewer` 仅在独立调用或由 `implementer` 触发时输出命令，被 `test-runner` / `ci-runner` 触发时只回传结论与建议去向，由调用方输出。由 `test-runner` / `ci-runner` 转出的 E2 不通过命令使用「请在本对话直接输入下方命令」，以保留审查差异上下文。
 
 ## 执行约束
 

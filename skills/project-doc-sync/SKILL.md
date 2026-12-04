@@ -22,7 +22,7 @@ metadata:
 2. **待同步范围可确定**：crate 名、`Cargo.toml` 路径、源码根（默认 `src`）与 crate 根文件（默认 `src/lib.rs`）可判定，且与 `Cargo.toml` 一致。无法确定时中断，使用 `AskUserQuestion` 向人类确认后再执行（`PARAM_UNKNOWN`）。
 3. **工具链与依赖可用**：`rustup` 与 nightly 工具链、`rust-script`、Python 3.12+、`rustdoc-json-to-markdown` 或 `rustdoc-llms`、`bash` 均已安装且可执行。缺失时先自行安装补齐并重试原步骤；确实无法安装时中断该项，说明缺失项、安装命令与受影响的步骤（`RESOURCE_UNAVAILABLE`）。
 4. **目标目录可读写**：待同步源码文件与 `docs/data-struct-and-interface/` 可写，`target/rust-fn-doc/` 可创建。不可写时中断并提示人类检查目录与权限（`WRITE_FAILED`）。
-5. **开发序号已登记**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值，且与测试报告所在目录一致。登记文件缺失或不一致时中断，回到 `spec-manager` 补齐，不自行编号或向人类另行确认序号（`CONTEXT_MISSING`）。
+5. **开发序号已登记**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值，且与测试报告所在目录一致。登记文件缺失或不一致时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段，不自行编号或向人类另行确认序号（`CONTEXT_MISSING`）。
 6. **crate 可构建**：目标 crate 在其 `Cargo.toml` 下可编译（rustdoc JSON 生成依赖构建成功）。构建失败时中断本阶段并告知人类（`EXTRACT_FAILED`）。
 7. **当前分支为登记分支**：执行前用 `git branch --show-current` 检查当前分支是否为登记的「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
 
@@ -254,7 +254,7 @@ SkillError {
 | 依赖缺失 | `rustup`、nightly、`rust-script`、Python 3.12+、`rustdoc-json-to-markdown` / `rustdoc-llms` 或 `bash` 不可用 | 先安装补齐并重试原步骤；安装失败时中断该项，保留原始报错并给出安装命令与受影响步骤（`RESOURCE_UNAVAILABLE`） |
 | rustdoc JSON 生成失败 | 脚本非零退出，且报错为编译错误或目标 crate 不可构建 | 中断本阶段并告知人类；不得改用 AST 签名冒充可信底座（`EXTRACT_FAILED`） |
 | rustdoc JSON 已过期 | 源码 doc 与 JSON 的 `docs` 不一致，或更换 nightly 工具链后未重新生成 | 停止合成；回到第 1 / 5 步重新生成 JSON 与 AST（`STALE_JSON`） |
-| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或登记的开发序号与测试报告所在目录不一致 | 中断；回到 `spec-manager` 补齐登记文件后再执行（`CONTEXT_MISSING`） |
+| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或登记的开发序号与测试报告所在目录不一致 | 中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`） |
 | 当前分支不是登记分支 | `git branch --show-current` 与登记「分支名」不一致，且切换失败 | 中断并保留原始报错；提示人类检查分支状态后重试，禁止自行创建分支（`BRANCH_MISMATCH`） |
 | 事实来源冲突 | 骨架与 JSON 不一致，或 rustdoc JSON 与 AST 的签名 / doc 不一致 | 以 rustdoc JSON 为准并重新提取；无法消解时中断并登记未确认字段（`FACT_CONFLICT`） |
 | 存在无法证实的内容 | 事实包或模块文档出现「未确认」占位，或某字段无任何依据 | 登记到未确认字段清单；定稿前必须确认或删除该表述，不得把占位留在源码（`UNCONFIRMED_FACT`） |

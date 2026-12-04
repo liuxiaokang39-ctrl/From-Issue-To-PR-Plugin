@@ -20,7 +20,7 @@ metadata:
 
 1. **开发文档已定稿**：`docs/dev-docs/<开发序号>/` 下存在 `<title>-dev-doc.md`，且已定稿。不满足时回到 `dev-doc-writer` 阶段，不自行脑补设计。
 2. **同目录流程图存在**：`docs/dev-docs/<开发序号>/` 下存在与开发文档同名的 `<title>-flowchart.md`。不满足时回到 `dev-doc-writer` 阶段。
-3. **开发序号已登记**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值，且与本次开发文档、流程图一致，任务目录 `docs/dev-docs/<开发序号>/task-list/` 可确定。登记文件缺失或与开发文档不一致时中断，回到 `spec-manager` 补齐，不得自行编号或向用户另行确认序号。
+3. **开发序号已登记**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值，且与本次开发文档、流程图一致，任务目录 `docs/dev-docs/<开发序号>/task-list/` 可确定。登记文件缺失或与开发文档不一致时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段，不得自行编号或向用户另行确认序号。
 4. **脚本运行环境可用**：能执行 `python scripts/topo_sort.py`（Python 3.9+，含 `graphlib`）。不可用时提示用户安装或启用 Python 环境，不得以手工排序替代。
 5. **当前分支为登记分支**：执行前用 `git branch --show-current` 检查当前分支是否为 `docs/dev-docs/<开发序号>/dev-context.md` 登记的「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
 
@@ -158,7 +158,7 @@ SkillError {
 | 开发文档缺失或未定稿    | `docs/dev-docs/<开发序号>/<title>-dev-doc.md` 不存在，或内容未定稿    | 中断，不产出任务文件；回到 `dev-doc-writer` 阶段补齐（`DEV_DOC_MISSING`）           |
 | 流程图缺失         | `<title>-flowchart.md` 不存在                                 | 中断；回到 `dev-doc-writer` 阶段补齐后再执行（`FLOWCHART_MISSING`）             |
 | 函数内部流程图缺失或未确认 | 任务文件中存在函数条目，却没有对应由本 Skill 设计并经用户确认的函数内部流程图 | 中断；回到第 3 步补设计并确认后重新校验（`FUNCTION_FLOWCHART_MISSING`） |
-| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或登记的开发序号与开发文档、流程图不一致 | 中断；回到 `spec-manager` 补齐登记文件后再执行（`CONTEXT_MISSING`） |
+| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或登记的开发序号与开发文档、流程图不一致 | 中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`） |
 | 当前分支不是登记分支 | `git branch --show-current` 与登记「分支名」不一致，且切换失败 | 中断并保留原始报错；提示用户检查分支状态后重试，禁止自行创建分支（`BRANCH_MISMATCH`） |
 | 任务文件 JSON 头非法 | 脚本报 `JSON 头解析失败`、`「编号」必须是字符串`、`「依赖」必须是数组` 等      | 中断；按脚本报错修正对应任务文件的 JSON 头后重跑（`TASK_HEADER_INVALID`）               |
 | 任务编号重复或依赖不存在  | 脚本输出 `任务编号重复：` 或 `依赖了不存在的任务：`                    | 中断；修正编号或依赖关系后重跑（`DEPENDENCY_INVALID`）                            |

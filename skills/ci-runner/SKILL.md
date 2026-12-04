@@ -1,6 +1,6 @@
 ---
 name: ci-runner
-description: CI 测试阶段（阶段 L / M）：以已登记分支创建或复用同一个草稿 PR 触发 PR 流水线，监控 CI 并判断结果；通过后交由 pr-creator 完成 N 阶段，不通过时定位失败原因，仅修复 CI / 依赖 / 流水线配置（R2），业务实现缺陷按 J 回流 test-runner，不修改业务代码、不写本地 CI 报告。仅在用户显式调用本 Skill（如 `$ci-runner`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发。
+description: CI 测试阶段（阶段 L / M）：以已登记分支创建或复用同一个草稿 PR 触发 PR 流水线，监控 CI 并判断结果；通过后交由 pr-creator 完成 N 阶段，不通过时定位失败原因，仅修复 CI / 依赖 / 流水线配置（R2），业务实现缺陷、测试 / 用例缺陷或设计缺陷按 J 输出对应回流命令，不修改业务代码、不写本地 CI 报告。仅在用户显式调用本 Skill（如 `$ci-runner`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发。
 compatibility: python3.12+；依赖 git 与 gh CLI（GitHub CLI），执行时 git 与 gh 须可用且 `gh auth status` 已登录认证，并具备创建 PR、查看 CI 检查的权限。
 metadata:
   author: XK_XK
@@ -19,7 +19,7 @@ metadata:
 ## 必要前提
 
 1. **前置阶段已完成**：`docs/dev-docs/<开发序号>/test-report/test-report.md` 存在且记录全部场景通过，`docs/dev-docs/<开发序号>/` 下存在 A 需求文档 `<title>-requirement.md` 与开发文档；不满足时中断并回到对应上游阶段（`INPUT_INVALID`）。
-2. **开发信息已登记**：分支名、项目根目录与开发序号取自 `docs/dev-docs/<开发序号>/dev-context.md`；登记文件缺失或不一致时中断，回到 `spec-manager` 补齐（`CONTEXT_MISSING`）。
+2. **开发信息已登记**：分支名、项目根目录与开发序号取自 `docs/dev-docs/<开发序号>/dev-context.md`；登记文件缺失或不一致时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`）。
 3. **当前分支为登记分支**：执行前用 `git branch --show-current` 检查当前分支是否为登记「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
 4. **工作区干净**：`git status` 显示无未提交改动；存在时中断，用 `AskUserQuestion` 向用户确认处理方式，不强行切换或丢弃改动（`WORKSPACE_DIRTY`）。
 5. **git 与 gh 可用**：`git status` 与 `gh auth status` 均能成功执行；不满足时中断并保留原始报错（`GIT_UNAVAILABLE`）。
@@ -31,8 +31,8 @@ metadata:
 - 必须：PR 先以草稿形式创建（或复用同一个草稿 PR）以触发 CI，所有 CI 检查实际通过后，才可把 PR 交给 `pr-creator`。
 - 必须：奥卡姆剃刀——只修改 CI 报错明确指出的 CI / 依赖 / 流水线配置，不做报错之外的改动、重构或「顺手改进」。
 - 必须：R2 只允许修改 CI 配置、流水线脚本与依赖配置文件；禁止修改业务代码、测试代码、开发文档与设计。
-- 必须：R2 修复后若出现业务实现代码改动（正常 R2 不应发生），在重新等待 CI 前调用 `conformance-reviewer`（触发来源 `ci-runner`）审查；审查不通过时按用户选择处理，不得绕过审查继续 CI。
-- 必须：若 CI 失败由业务实现缺陷、测试 / 用例缺陷或设计缺陷导致，本 Skill 不修改任何代码，只输出失败分类与回流目标，交由 `test-runner` / `test-planner` / `dev-doc-writer` 处理。
+- 必须：R2 修复后若出现业务实现代码改动（正常 R2 不应发生），在重新等待 CI 前调用 `conformance-reviewer`（触发来源 `ci-runner`）审查；审查不通过时，由本 Skill 接收其「结论 + 建议去向」，按用户选择输出 `-reStage=implement` 或 `-reStage=dev-doc`（提示语「请在本对话直接输入下方命令」），不得绕过审查继续 CI。
+- 必须：若 CI 失败由业务实现缺陷、测试 / 用例缺陷或设计缺陷导致，本 Skill 不修改任何代码，只输出失败分类、回流目标与对应回流命令，交由 `test-runner` / `test-planner` / `dev-doc-writer` 处理。
 - 必须：不写本地 CI 报告或测试报告；CI 结果只从 `gh pr checks` / `gh run view` 的实际输出取得，禁止虚构或复用旧结果。
 - 必须：fork 仓库先同步上游 `main` 再触发 CI；同步失败或产生冲突时暂停并报告，不擅自解决。
 - 必须：凡需要向用户提问或确认的环节（仓库类型、未提交改动处理、合并冲突、失败处理去向），一律使用 `AskUserQuestion`（或同类选项式接口）给出可选方案，禁止只以纯文本开放式提问；用户可通过「Other」补充选项之外的内容。唯一例外为流程启动时由入口输出的「请描述本次开发计划的需求」。
@@ -89,13 +89,15 @@ metadata:
 | 失败类型 | 判定依据 | 处理动作 |
 | --- | --- | --- |
 | CI / 流水线问题（R2） | 构建、依赖、配置或流水线脚本问题，业务代码无需改动 | 本 Skill 修复 CI / 依赖 / 流水线配置，提交并推送后回到第 4 步重新等待 CI（`R2`） |
-| 业务实现缺陷（K） | 失败指向业务逻辑、边界条件、参数校验或状态判断疏漏 | 不修改代码；输出失败分类与回流目标 `test-runner`，由用户使用 `-reStage=test-run` 回流（`K`） |
-| 测试 / 用例缺陷（F） | 失败指向测试流程或断言不合理 | 不修改代码；输出回流目标 `test-planner`，由用户使用 `-reStage=test-plan` 回流（`F`） |
-| 设计缺陷（C） | 按已批准的状态流转图实现仍无法完成需求 | 不修改代码；输出回流目标 `dev-doc-writer`，由用户使用 `-reStage=dev-doc` 回流（`C`） |
+| 业务实现缺陷（K） | 失败指向业务逻辑、边界条件、参数校验或状态判断疏漏 | 不修改代码；输出失败分类与回流目标 `test-runner`，本阶段结束输出 `-reStage=test-run`（`K`） |
+| 测试 / 用例缺陷（F） | 失败指向测试流程或断言不合理 | 不修改代码；输出回流目标 `test-planner`，本阶段结束输出 `-reStage=test-plan`（`F`） |
+| 设计缺陷（C） | 按已批准的状态流转图实现仍无法完成需求 | 不修改代码；输出回流目标 `dev-doc-writer`，本阶段结束输出 `-reStage=dev-doc`（`C`） |
+
+K / F / C 三种情形由本 Skill 按「失败回流」模板输出对应 `-reStage` 命令；R2 就地修复不输出回流命令。
 
 R2 修复时遵守「只修改 CI 配置、流水线脚本与依赖配置文件」；修复必然触及业务代码时，立即停止并改按业务实现缺陷回流，不得修改业务代码。
 
-R2 修复后重新等待 CI；修复后若存在业务实现代码改动，先调用 `conformance-reviewer` 审查，取得通过结论后再回到第 4 步。全部通过后进入第 6 步。业务实现缺陷、测试 / 用例缺陷与设计缺陷三种情形直接结束本阶段并汇报回流目标，不进入第 6 步。
+R2 修复后重新等待 CI；修复后若存在业务实现代码改动，先调用 `conformance-reviewer` 审查，取得通过结论后再回到第 4 步；审查不通过时由本 Skill 按用户选择输出 `-reStage=implement` / `-reStage=dev-doc`（提示语「请在本对话直接输入下方命令」），选择「暂不处理」时不输出命令。全部通过后进入第 6 步。业务实现缺陷、测试 / 用例缺陷与设计缺陷三种情形直接结束本阶段并汇报回流目标与命令，不进入第 6 步。
 
 ### 6. 校验并结束
 
@@ -133,7 +135,7 @@ SkillResult {
     PR链接: string,
     结论: "通过" | "失败"
   } | null,
-  reflow: "test-runner" | "test-planner" | "dev-doc-writer" | null, // M 不通过且非 R2 时的回流目标
+  reflow: "test-runner" | "test-planner" | "dev-doc-writer" | null, // M 不通过且非 R2 时的回流目标；本阶段结束据此输出 -reStage 命令
   errors: SkillError[]
 }
 
@@ -149,7 +151,7 @@ SkillError {
 | 失败场景 | 判定条件 | 处理动作 |
 | --- | --- | --- |
 | 前置产物缺失 | `test-report.md` 未记录全部通过，或 A 需求文档 / 开发文档缺失 | 中断；回到对应上游阶段补齐（`INPUT_INVALID`） |
-| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或登记的分支名、开发序号、项目根目录不一致 | 中断；回到 `spec-manager` 补齐登记文件后再继续（`CONTEXT_MISSING`） |
+| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或登记的分支名、开发序号、项目根目录不一致 | 中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`） |
 | 当前分支不是登记分支 | `git branch --show-current` 与登记「分支名」不一致，且切换失败 | 中断并保留原始报错；提示用户检查分支状态后重试，禁止自行创建分支（`BRANCH_MISMATCH`） |
 | 工作区不干净 | `git status` 显示存在未提交改动 | 中断；用 `AskUserQuestion` 向用户确认处理方式，禁止强行切换分支或丢弃改动（`WORKSPACE_DIRTY`） |
 | git 或 gh 不可用 | `git status` 或 `gh auth status` 报错 | 中断并保留原始报错；提示用户配置 git / gh 后重试（`GIT_UNAVAILABLE`） |
@@ -157,8 +159,8 @@ SkillError {
 | 上游同步或推送失败 | `git fetch upstream`、合并 `upstream/main` 或 `git push origin main` 非零退出或产生冲突 | 暂停并保留原始报错；向用户报告，不擅自解决（`SYNC_FAILED`） |
 | 草稿 PR 创建失败 | `gh pr create --draft` 非零退出，或未返回 PR URL | 中断并保留原始报错；向用户报告，不伪造 PR（`PR_CREATE_FAILED`） |
 | CI 检查失败且属于 R2 | 报错指向构建、依赖、配置或流水线脚本 | 仅修复 CI / 依赖 / 流水线配置后推送，回到第 4 步重新等待 CI（`CI_R2_FAILED`） |
-| R2 修复需要改业务代码 | 报错只能通过修改业务代码解决 | 停止修改；若已产生业务代码改动，先调用 `conformance-reviewer` 审查，再按业务实现缺陷回流 `test-runner`，不得修改业务代码（`R2_OUT_OF_SCOPE`） |
-| CI 检查失败且属于业务 / 测试 / 设计缺陷 | 报错指向业务逻辑、测试流程或设计 | 不修改代码；输出失败分类与回流目标，结束本阶段（`CI_REFLOW`） |
+| R2 修复需要改业务代码 | 报错只能通过修改业务代码解决 | 停止修改；若已产生业务代码改动，先调用 `conformance-reviewer` 审查；审查不通过时由本 Skill 按用户选择输出 `-reStage=implement` / `-reStage=dev-doc`，否则按业务实现缺陷输出 `-reStage=test-run`，不得修改业务代码（`R2_OUT_OF_SCOPE`） |
+| CI 检查失败且属于业务 / 测试 / 设计缺陷 | 报错指向业务逻辑、测试流程或设计 | 不修改代码；输出失败分类、回流目标与对应 `-reStage` 命令，结束本阶段（`CI_REFLOW`） |
 | `gh` 命令失败 | `gh pr list`、`gh pr checks`、`gh run view` 等命令非零退出，或网络、权限报错 | 中断并保留原始报错；向用户报告，禁止伪造 CI 结果（`COMMAND_FAILED`） |
 | 校验脚本无法执行 | Python 未安装、脚本路径错误或权限不足 | 中断并保留原始报错；提示用户安装 Python 或检查路径后重试，禁止以手工检查替代脚本（`SCRIPT_FAILED`） |
 | 产物校验未通过 | 「6. 校验」中任一项不满足，或 `verify_artifacts.py` 以退出码 1 结束 | 本阶段不得收尾；回到对应步骤修正后重新校验（`VALIDATION_FAILED`） |
@@ -222,7 +224,7 @@ PR编号：46
 远端仓库类型：main
 ```
 
-关键步骤：`gh pr checks 46` 的集成测试失败，报错指向退款状态判断漏分支 → 判定为业务实现缺陷 → 未修改任何代码 → 输出回流目标 `test-runner`。
+关键步骤：`gh pr checks 46` 的集成测试失败，报错指向退款状态判断漏分支 → 判定为业务实现缺陷 → 未修改任何代码 → 输出回流目标 `test-runner`，并按失败回流模板输出 `-reStage=test-run`。
 
 输出：
 

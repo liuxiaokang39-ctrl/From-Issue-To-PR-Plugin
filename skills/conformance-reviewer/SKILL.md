@@ -1,6 +1,6 @@
 ---
 name: conformance-reviewer
-description: 代码符合性审查阶段（阶段 E2）：在代码变动后（不含注释）只读审查业务实现是否符合状态流转流程图、开发文档与公有接口契约；implementer 完成后必审，test-runner 与 ci-runner 仅在改动业务实现代码后触发；审查不通过时在对话中简述差异并用 AskUserQuestion 询问处理去向（implementer 修复 / 修改设计 / 暂不处理），通过时给出下一阶段命令；只审查、不修改代码、不写文件。仅在用户显式调用本 Skill（如 `$conformance-reviewer`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发。
+description: 代码符合性审查阶段（阶段 E2）：在代码变动后（不含注释）只读审查业务实现是否符合状态流转流程图、开发文档与公有接口契约；implementer 完成后必审，test-runner 与 ci-runner 仅在改动业务实现代码后触发；审查不通过时在对话中简述差异并用 AskUserQuestion 询问处理去向（implementer 修复 / 修改设计 / 暂不处理），通过时按触发来源给出下一阶段命令或交回调用方；只审查、不修改代码、不写文件。仅在用户显式调用本 Skill（如 `$conformance-reviewer`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发。
 compatibility: python3.12+；依赖 git（读取登记分支相对 main 的代码差异），无需 gh。
 metadata:
   author: XK_XK
@@ -18,7 +18,7 @@ metadata:
 
 ## 必要前提
 
-1. **开发信息已登记**：`docs/dev-docs/<开发序号>/dev-context.md` 存在，含开发序号、分支名、项目根目录与工作区表格（至少一条「读写」）。不满足时中断，回到 `spec-manager` 补齐登记文件（`CONTEXT_MISSING`）。
+1. **开发信息已登记**：`docs/dev-docs/<开发序号>/dev-context.md` 存在，含开发序号、分支名、项目根目录与工作区表格（至少一条「读写」）。不满足时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`）。
 2. **三份设计产物存在且同名**：`docs/dev-docs/<开发序号>/` 下同时存在 `<title>-flowchart.md`、`<title>-dev-doc.md`、`<title>-interface-contract.md`，三者 `<title>` 一致且内容非空。不满足时中断，回到 `dev-doc-writer` 补齐设计（`DESIGN_MISSING`）。
 3. **当前分支为登记分支**：执行前在项目根目录内用 `git branch --show-current` 检查；不是时切换到登记「分支名」，切换失败中断（`BRANCH_MISMATCH`）。
 4. **审查基线可取得**：`main` 或 `origin/main` 存在，且能计算其与 HEAD 的 merge-base。不满足时中断，用 `AskUserQuestion` 确认审查基线后再执行（`BASELINE_UNAVAILABLE`）。
@@ -32,9 +32,9 @@ metadata:
 - 必须：期望只取自三份设计产物；文档未定义的状态、实体、接口、字段或错误码不得作为审查期望，也不得臆测。
 - 必须：按「流程图一致性 → 开发文档一致性 → 公有接口契约一致性」逐项比对，每条差异记录为差异条目（类别、文件与位置、代码事实、设计期望、是否实质性）。
 - 必须：实质性不一致（期望行为、状态流转、公有接口签名、入参 / 出参字段与类型、错误码、数据结构、幂等规则）即判不通过；命名风格、格式化、注释、代码组织等不影响契约的差异只记录、不阻断。
-- 必须：审查不通过时先在对话中简述差异，再用 `AskUserQuestion` 给出三个选项：「修改现有代码对齐原设计（由 implementer 修复）」「修改设计文档对齐现有代码」「暂不处理，仅保留审查结论」，按用户选择输出对应去向，不得替用户拍板。
-- 必须：审查通过时，若触发来源为 `implementer` 或本 Skill 独立调用，输出下一阶段命令 `-stage=test-plan`；若由 `test-runner` / `ci-runner` 触发，只把结论交回调用方，由调用方继续本阶段，不输出跨阶段命令。
-- 必须：审查结论不落盘，因此审查不通过且用户选择任一处理去向（非「暂不处理」）时，回流命令固定使用提示语「请在本对话直接输入下方命令」，让用户留在当前对话继续；审查通过时与其他阶段一致，建议在新对话输入下一阶段命令。
+- 必须：审查不通过时先在对话中简述差异，再用 `AskUserQuestion` 给出三个选项：「修改现有代码对齐原设计（由 implementer 修复）」「修改设计文档对齐现有代码」「暂不处理，仅保留审查结论」，不得替用户拍板。
+- 必须：命令输出按触发来源区分——触发来源为 `implementer` 或本 Skill 独立调用时，由本 Skill 输出命令：通过输出 `-stage=test-plan`，不通过按用户选择输出 `-reStage=implement` / `-reStage=dev-doc`，选择「暂不处理」时不输出命令；触发来源为 `test-runner` / `ci-runner` 时，本 Skill 不输出任何命令，只回传「结论 + 建议去向」，由调用方在结束其阶段时输出。
+- 必须：审查结论不落盘，因此需要输出回流命令时（含由调用方转出）固定使用提示语「请在本对话直接输入下方命令」，让用户留在当前对话继续；审查通过且由本 Skill 输出时，建议在新对话输入下一阶段命令。
 - 禁止：修改代码或设计以迁就审查结论；发现设计本身有问题时只能建议回流 `dev-doc-writer`，不得自行改文档。
 - 禁止：把审查差异与结论写成文件；差异与结论只出现在对话中。
 - 只能写入：无（不新增、不修改任何文件或目录）。
@@ -82,10 +82,13 @@ metadata:
 - **不通过**：
   1. 在对话中用表格简述差异条目，只列实质性差异，非实质性差异汇总说明；
   2. 用 `AskUserQuestion` 询问处理去向，三个选项：
-     - 「修改现有代码对齐原设计（由 implementer 修复）」→ 输出 `/prompts:fitp-workflow -devId=<开发序号> -reStage=implement`；
-     - 「修改设计文档对齐现有代码」→ 输出 `/prompts:fitp-workflow -devId=<开发序号> -reStage=dev-doc`；
-     - 「暂不处理，仅保留审查结论」→ 只汇报结论，不输出回流命令；
-  3. 因审查结论不落盘，选择前两项时必须使用提示语「请在本对话直接输入下方命令」，并说明不要新开对话，以免差异上下文丢失。
+     - 「修改现有代码对齐原设计（由 implementer 修复）」→ 建议去向 `implement`；
+     - 「修改设计文档对齐现有代码」→ 建议去向 `dev-doc`；
+     - 「暂不处理，仅保留审查结论」→ 建议去向 `null`，不输出回流命令；
+  3. 按触发来源处理：
+     - 触发来源为 `implementer` 或独立调用 → 按建议去向输出 `/prompts:fitp-workflow -devId=<开发序号> -reStage=implement` 或 `-reStage=dev-doc`；
+     - 触发来源为 `test-runner` / `ci-runner` → 不输出命令，把「结论：不通过 + 用户选择 + 建议去向」交回调用方，由调用方在结束阶段时输出；
+  4. 需要输出回流命令时（含由调用方转出），必须使用提示语「请在本对话直接输入下方命令」，并说明不要新开对话，以免差异上下文丢失。
 - **通过**：
   - 触发来源为 `implementer` 或独立调用 → 输出 `/prompts:fitp-workflow -devId=<开发序号> -stage=test-plan`，按其他阶段的惯例建议在新对话输入该命令；
   - 触发来源为 `test-runner` / `ci-runner` → 把「通过」与差异汇总交回调用方，由调用方继续本阶段，不输出跨阶段命令。
@@ -96,7 +99,7 @@ metadata:
 - `git status --porcelain` 与审查开始前一致，未产生任何文件改动；
 - 未执行 commit、push 或分支创建 / 删除；
 - 差异条目与结论已在对话中完整输出；
-- 通过时已按触发来源给出正确的下一阶段命令或交回调用方；不通过时已按用户选择给出对应去向。
+- 通过时已按触发来源给出正确的下一阶段命令或交回调用方；不通过时已按触发来源输出命令，或把结论与建议去向交回调用方。
 
 ## 输入 / 输出
 
@@ -104,7 +107,7 @@ metadata:
 conformance_reviewer(
   开发序号: string,                    // 必填：取自 docs/dev-docs/<开发序号>/dev-context.md
   审查分支: string,                    // 必填：取自同一登记文件的「分支名」
-  触发来源: "implementer" | "test-runner" | "ci-runner" | "standalone", // 必填：决定通过后的去向
+  触发来源: "implementer" | "test-runner" | "ci-runner" | "standalone", // 必填：决定命令输出与通过后的去向
   审查基线: string | null,             // 可选：缺省 main，不存在时用 origin/main
   改动说明: string | null,             // 可选：调用方提供的本次代码改动说明，仅作辅助定位
 ) -> SkillResult
@@ -113,7 +116,8 @@ SkillResult {
   status: "success" | "failed",        // success 表示审查已完成，结论由「结论」字段区分
   结论: "通过" | "不通过",
   差异: DiffItem[],                    // 仅不通过时非空
-  后续命令: string | null,              // 通过且非 test-runner / ci-runner 触发时为 -stage=test-plan；不通过时按用户选择为 -reStage=implement / -reStage=dev-doc
+  建议去向: "implement" | "dev-doc" | null, // 不通过时按用户选择给出；供调用方在结束阶段时输出命令
+  后续命令: string | null,              // 仅触发来源为 implementer / standalone 且需要时给出：通过为 -stage=test-plan；不通过为 -reStage=implement / -reStage=dev-doc
   errors: SkillError[]
 }
 
@@ -138,13 +142,13 @@ SkillError {
 
 | 失败场景 | 判定条件 | 处理动作 |
 | --- | --- | --- |
-| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或缺少开发序号 / 分支名 / 项目根目录 / 工作区，或工作区无「读写」项 | 中断；回到 `spec-manager` 补齐登记文件后再执行（`CONTEXT_MISSING`） |
+| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或缺少开发序号 / 分支名 / 项目根目录 / 工作区，或工作区无「读写」项 | 中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`） |
 | 设计产物缺失 | 三份产物任一缺失、内容为空或 `<title>` 不一致 | 中断；回到 `dev-doc-writer` 补齐设计（`DESIGN_MISSING`） |
 | 当前分支不是登记分支 | `git branch --show-current` 与登记「分支名」不一致，且切换失败 | 中断并保留原始报错；禁止自行创建分支（`BRANCH_MISMATCH`） |
 | git 不可用 | `git status` 报错 | 中断并保留原始报错；提示用户配置 git 后重试（`GIT_UNAVAILABLE`） |
 | 审查基线不可用 | `main` 与 `origin/main` 均不存在，或 merge-base 失败 | 中断；用 `AskUserQuestion` 确认审查基线后再执行（`BASELINE_UNAVAILABLE`） |
 | 工作区存在未提交改动且未确认 | `git status --porcelain` 非空，用户未确认是否纳入本次审查 | 中断；用 `AskUserQuestion` 向用户确认后再继续（`WORKSPACE_DIRTY`） |
-| 改动越界 | diff 中出现登记工作区之外的业务代码改动 | 中断并列出越界文件；由人类确认后回到 `spec-manager` 或对应实现阶段处理（`OUT_OF_SCOPE_CHANGE`） |
+| 改动越界 | diff 中出现登记工作区之外的业务代码改动 | 中断并列出越界文件；由人类确认后，按「非阶段回流」由 `$spec-manager` 修正登记，或使用对应实现阶段命令重新执行（`OUT_OF_SCOPE_CHANGE`） |
 | 设计无法形成期望 | 文档未定义待审查的状态、接口或字段，无法比对 | 中断；回到 `dev-doc-writer` 补齐设计（`DESIGN_INCOMPLETE`） |
 | 审查不通过 | 存在实质性差异 | 正常完成审查：输出差异清单并用 `AskUserQuestion` 询问处理去向（`REVIEW_FAILED`） |
 | 只读约束被破坏 | 审查过程中产生文件改动、commit 或分支操作 | 立即停止并报告，不得以审查名义修改任何文件（`READONLY_VIOLATION`） |
@@ -171,6 +175,7 @@ SkillError {
 status: success
 结论: 通过
 差异: []
+建议去向: null,
 后续命令: "/prompts:fitp-workflow -devId=12 -stage=test-plan"
 errors: []
 ```
@@ -197,6 +202,7 @@ status: success
   { 编号: "D-001", 类别: "流程图", 文件: "src/refund/refund_service.rs", 位置: "approve()",
     代码事实: "仅处理审批通过分支", 设计期望: "审批驳回后回到已支付状态", 实质性: true }
 ]
+建议去向: "implement",
 后续命令: "/prompts:fitp-workflow -devId=13 -reStage=implement"
 errors: []
 ```
@@ -220,6 +226,7 @@ errors: []
 status: success
 结论: 通过
 差异: []
+建议去向: null,
 后续命令: null
 errors: []
 ```

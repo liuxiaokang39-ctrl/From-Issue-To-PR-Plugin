@@ -14,15 +14,15 @@ metadata:
 ## 适用场景
 
 - 适用：仅在用户显式调用本 Skill（如 `$test-planner`）或由 `/prompts:fitp-workflow` 调度时使用；适用于 A 需求文档、开发文档、流程图与任务清单已定稿，需要设计三层测试流程、生成三份测试流程文档并准备测试资源的场景。不因对话中出现相关关键词自动触发。
-- 不适用：开发文档或流程图缺失（回到 `dev-doc-writer` 补齐）；任务清单与执行顺序缺失（回到 `task-planner` 补齐）；测试执行与测试报告（由 `test-runner` 处理）；PR 提交（由 `pr-creator` 处理）。
+- 不适用：开发文档或流程图缺失（由 `dev-doc-writer` 补齐）；任务清单与执行顺序缺失（使用 `-stage=task` 补齐）；测试执行与测试报告（由 `test-runner` 处理）；PR 提交（由 `pr-creator` 处理）。
 
 ## 必要前提
 
 1. **开发文档与流程图存在**：`docs/dev-docs/<开发序号>/` 下存在 `<title>-dev-doc.md` 与同目录的 `<title>-flowchart.md`，且内容非空。不满足时中断，回到 `dev-doc-writer` 阶段补齐，不自行脑补测试目标。
-2. **A 需求文档存在**：`docs/dev-docs/<开发序号>/` 下存在 `<title>-requirement.md` 且内容非空。不满足时中断，回到 `requirement-confirmer` 阶段补齐。
-3. **任务清单与执行顺序存在**：`docs/dev-docs/<开发序号>/task-list/` 下存在 `execution-order.md` 与其中引用的任务文件 `<seq>-<task-title>.md`。不满足时中断，回到 `task-planner` 阶段补齐。
+2. **A 需求文档存在**：`docs/dev-docs/<开发序号>/` 下存在 `<title>-requirement.md` 且内容非空。不满足时中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后重新执行本阶段。
+3. **任务清单与执行顺序存在**：`docs/dev-docs/<开发序号>/task-list/` 下存在 `execution-order.md` 与其中引用的任务文件 `<seq>-<task-title>.md`。不满足时中断；使用 `-stage=task` 补齐任务清单后重新执行本阶段。
 4. **工作区代码可读**：登记文件中的工作区目录存在且可逐文件读取（只读与读写工作区均可读取）。不满足时中断，向人类确认被测工作区范围后再执行。
-5. **开发序号可确定**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值，且与开发文档、流程图、A 需求文档与 `task-list/` 所在目录一致。登记文件缺失或不一致时中断，回到 `spec-manager` 补齐，不自行编号或向人类另行确认序号。
+5. **开发序号可确定**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值，且与开发文档、流程图、A 需求文档与 `task-list/` 所在目录一致。登记文件缺失或不一致时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段，不自行编号或向人类另行确认序号。
 6. **当前分支为登记分支**：执行前用 `git branch --show-current` 检查当前分支是否为登记的「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
 
 ## 执行约束
@@ -178,9 +178,9 @@ SkillError {
 | 失败场景 | 判定条件 | 处理动作 |
 | --- | --- | --- |
 | 开发文档或流程图缺失 | `docs/dev-docs/<开发序号>/` 下不存在 `<title>-dev-doc.md` 或 `<title>-flowchart.md`，或内容为空 | 中断，不设计测试；回到 `dev-doc-writer` 阶段补齐（`INPUT_INVALID`） |
-| A 需求文档缺失 | `docs/dev-docs/<开发序号>/` 下不存在 `<title>-requirement.md`，或内容为空 | 中断；回到 `requirement-confirmer` 阶段补齐（`INPUT_INVALID`） |
-| 任务清单或执行顺序缺失 | `task-list/` 下不存在 `execution-order.md` 或其引用的任务文件 | 中断；回到 `task-planner` 阶段补齐（`INPUT_INVALID`） |
-| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或登记的开发序号与文档、需求、`task-list/` 不一致 | 中断；回到 `spec-manager` 补齐登记文件后再执行（`CONTEXT_MISSING`） |
+| A 需求文档缺失 | `docs/dev-docs/<开发序号>/` 下不存在 `<title>-requirement.md`，或内容为空 | 中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后重新执行本阶段（`INPUT_INVALID`） |
+| 任务清单或执行顺序缺失 | `task-list/` 下不存在 `execution-order.md` 或其引用的任务文件 | 中断；使用 `-stage=task` 补齐任务清单后重新执行本阶段（`INPUT_INVALID`） |
+| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或登记的开发序号与文档、需求、`task-list/` 不一致 | 中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`） |
 | 当前分支不是登记分支 | `git branch --show-current` 与登记「分支名」不一致，且切换失败 | 中断并保留原始报错；提示人类检查分支状态后重试，禁止自行创建分支（`BRANCH_MISMATCH`） |
 | 存在无法覆盖的代码 | 单元 / 集成白盒场景无法追溯到某个文件或函数 | 中断该部分定稿；标注原因并用 `AskUserQuestion` 交人类确认，未确认前不得声明覆盖完成（`COVERAGE_GAP`） |
 | 跳过层未标注 | 某测试层被整层跳过，但对应测试流程文档缺失，或文档未标注跳过原因、影响范围与人类确认结论 | 中断该层定稿；补齐文档与标注后再继续（`SKIP_ANNOTATION_MISSING`） |

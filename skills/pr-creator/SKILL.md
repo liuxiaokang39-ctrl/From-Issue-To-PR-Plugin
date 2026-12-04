@@ -19,7 +19,7 @@ metadata:
 ## 必要前提
 
 1. **CI 草稿 PR 已存在且通过**：能按登记分支找到 `ci-runner` 创建的打开草稿 PR，且 `gh pr checks <PR编号>` 显示全部检查通过；不满足时中断，回到 `ci-runner`（`CI_NOT_READY`）。
-2. **开发信息已登记**：分支名、项目根目录与开发序号取自 `docs/dev-docs/<开发序号>/dev-context.md`；登记文件缺失或不一致时中断，回到 `spec-manager` 补齐（`CONTEXT_MISSING`）。执行前用 `git branch --show-current` 检查当前分支是否为登记「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
+2. **开发信息已登记**：分支名、项目根目录与开发序号取自 `docs/dev-docs/<开发序号>/dev-context.md`；登记文件缺失或不一致时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`）。执行前用 `git branch --show-current` 检查当前分支是否为登记「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
 3. **PR 内容来源齐备**：`docs/dev-docs/<开发序号>/` 下存在 A 需求文档 `<title>-requirement.md`、开发文档 `<title>-dev-doc.md` 与 `test-report/test-report.md`（或远端 Issue 链接可读取）；缺失时用 `AskUserQuestion` 向用户询问后再写，不得写成未确认内容（`DOCS_MISSING`）。
 4. **git 与 gh 可用**：`git status` 与 `gh auth status` 均能成功执行；不满足时中断并保留原始报错（`GIT_UNAVAILABLE`）。
 
@@ -130,7 +130,7 @@ SkillError {
 | --- | --- | --- |
 | CI 草稿 PR 不存在 | 按登记分支查询不到打开的 PR | 中断；回到 `ci-runner` 创建或复用草稿 PR（`CI_NOT_READY`） |
 | CI 未全部通过 | `gh pr checks <PR编号>` 存在失败或待处理项 | 中断，不转为可评审；回到 `ci-runner` 修复 CI（`CI_NOT_READY`） |
-| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或登记的分支名、开发序号、项目根目录不一致 | 中断；回到 `spec-manager` 补齐登记文件后再继续（`CONTEXT_MISSING`） |
+| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或登记的分支名、开发序号、项目根目录不一致 | 中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`） |
 | 当前分支不是登记分支 | `git branch --show-current` 与登记「分支名」不一致，且切换失败 | 中断并保留原始报错；提示人类检查分支状态后重试，禁止自行创建分支（`BRANCH_MISMATCH`） |
 | PR 内容来源缺失 | `docs/dev-docs/<开发序号>/` 下缺少 A 需求文档、开发文档或测试报告，且无法从 Issue 取得背景 | 中断；用 `AskUserQuestion` 向人类询问后再写，不得写成未确认内容（`DOCS_MISSING`） |
 | PR 语言未确认 | 人类尚未确定 PR 标题与正文使用的语言 | 中断，不编辑 PR；用 `AskUserQuestion` 确认「中文」「英文」后再继续（`LANGUAGE_UNCONFIRMED`） |
