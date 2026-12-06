@@ -13,6 +13,7 @@
 | 所属流程文档 | `<1-unit-whitebox-test-process.md / 2-integration-whitebox-test-process.md / 3-real-deployment-blackbox-test-process.md>` |
 | 执行时间 | `<开始时间 ~ 结束时间>` |
 | 执行环境 | `<操作系统、运行时 / 编译器及版本、依赖版本>` |
+| 测试日志等级 | `RUST_LOG=info`（或其他项目的等价设置） |
 
 ## 2. 失败的测试类型与场景
 

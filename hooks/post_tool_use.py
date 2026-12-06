@@ -29,10 +29,8 @@ def _skill_for(relative: Path) -> str | None:
     name = relative.name
     parts = relative.parts
 
-    if name.endswith(lib.ISSUE_FILE_SUFFIX):
-        return "issue-writer"
-    if name.endswith(lib.PR_FILE_SUFFIX):
-        return "pr-creator"
+    if name.endswith("-requirement.md"):
+        return "requirement-confirmer"
     if "task-list" in parts:
         return "task-planner"
     if "task-report" in parts:
@@ -196,6 +194,13 @@ def main() -> int:
     seen: set[tuple[str, str]] = set()
 
     for file_path in _paths_from_event(event):
+        target = Path(file_path)
+        if not target.is_absolute():
+            target = project_dir / target
+        if not target.exists():
+            # 删除或移动后目标已不存在，不对缺失文件运行产物校验。
+            continue
+
         if _is_doc_sync_target(file_path, project_dir):
             key = ("doc-sync", "project-doc-sync")
             if key in seen:

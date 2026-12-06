@@ -16,6 +16,7 @@
 - 开发信息分配模式下额外校验：
   - docs/dev-docs/<开发序号>/ 及其下的 task-list/、test-process/、
     task-report/、test-report/ 四个子目录；
+  - docs/dev-docs/<开发序号>/ 下存在已确认的 <title>-requirement.md；
   - docs/dev-docs/<开发序号>/dev-context.md，登记值（开发序号、分支名、
     项目根目录）齐全且非占位，工作区表格（名称 / 类型 / 目录）至少一条「读写」，
     且目录为项目根相对路径并存在于项目根下。
@@ -42,6 +43,7 @@ _SKELETON_DIRS = ("task-list", "test-process", "task-report", "test-report")
 _CONTEXT_FIELDS = ("开发序号", "分支名", "项目根目录")
 _CONTEXT_RE = re.compile(r"^\s*[-*]\s*(开发序号|分支名|项目根目录)\s*[:：]\s*(.+?)\s*$")
 _WORKSPACE_TYPES = ("只读", "读写")
+_REQUIREMENT_SUFFIX = "-requirement.md"
 
 
 def _is_non_empty(path: Path) -> bool:
@@ -138,6 +140,18 @@ def main(argv: list[str]) -> int:
                 else:
                     print(f"  ✗ 缺少目录骨架：{(_DEV_DOCS_DIR / seq / name)}")
                     failures += 1
+
+            requirement_docs = sorted(
+                path
+                for path in index_dir.iterdir()
+                if path.is_file() and path.name.endswith(_REQUIREMENT_SUFFIX)
+            )
+            if not requirement_docs:
+                print(f"  ✗ 缺少 A 需求文档：<title>{_REQUIREMENT_SUFFIX}")
+                failures += 1
+            else:
+                for path in requirement_docs:
+                    print(f"  ✓ A 需求文档：{path}")
 
             context_path = index_dir / _CONTEXT_FILE
             values = _context_values(context_path)

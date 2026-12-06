@@ -61,19 +61,32 @@ From-Issue-To-PR-Skill/
 │   ├── hooks.json                    # 生命周期事件与脚本映射（命令注入 PYTHONIOENCODING=utf-8）
 │   ├── _hooklib.py                   # 钩子公共工具库（含 UTF-8 stdio 重配与流程启动门禁）
 │   ├── session_start.py              # SessionStart：流程显式启动后注入阶段上下文与已有开发序号
-│   ├── pre_tool_use.py               # PreToolUse：流程显式启动后拦截高危 git/gh 命令与管理产物的越权操作
+│   ├── pre_tool_use.py               # PreToolUse：流程显式启动后拦截不可逆的 git/gh 命令
 │   ├── post_tool_use.py              # PostToolUse：流程显式启动后触发对应 evals 校验
 │   └── stop_check.py                 # Stop：流程显式启动后检查最近开发序号目录产物齐全
 ├── scripts/
 │   └── install_codex.py              # Codex 安装脚本：commands/ → ~/.codex/prompts
 ├── commands/
-│   ├── fitp-workflow.md              # 全流程入口：启动检查、需求询问、逐阶段推进与 -devId/-stage/-reStage 断点续跑
-│   └── fitp-issueWriter.md           # 独立需求确认入口：只创建远端 Issue，不分配开发信息、不本地留档
+│   ├── fitp-workflow.md              # 全流程入口：启动检查、确认开发序号、需求询问、逐阶段推进与 -devId/-stage/-reStage 断点续跑
+│   ├── fitp-issueWriter.md           # 独立创建 Issue 入口：按 -devId 读取已确认需求文档，只调用 issue-writer
+│   ├── fitp-requirement.md           # 阶段独立入口：requirement-confirmer
+│   ├── fitp-dev-doc.md               # 阶段独立入口：dev-doc-writer
+│   ├── fitp-task.md                  # 阶段独立入口：task-planner
+│   ├── fitp-implement.md             # 阶段独立入口：implementer
+│   ├── fitp-review.md                # 阶段独立入口：conformance-reviewer
+│   ├── fitp-test-plan.md             # 阶段独立入口：test-planner
+│   ├── fitp-test-run.md              # 阶段独立入口：test-runner
+│   ├── fitp-doc-sync.md              # 独立步骤入口：project-doc-sync（不在主链路）
+│   ├── fitp-ci.md                    # 阶段独立入口：ci-runner
+│   └── fitp-pr.md                    # 阶段独立入口：pr-creator
 ├── skills/
+│   ├── requirement-confirmer/
+│   │   ├── SKILL.md
+│   │   ├── assets/requirement-template.md
+│   │   └── evals/verify_artifacts.py
 │   ├── issue-writer/
 │   │   ├── SKILL.md
 │   │   ├── assets/issue-template.md
-│   │   ├── evals/verify_artifacts.py
 │   │   └── references/{GitHub-CLI.md, GitHub-submit.md}
 │   ├── spec-manager/
 │   │   ├── SKILL.md
@@ -98,7 +111,10 @@ From-Issue-To-PR-Skill/
 │   │   ├── evals/verify_artifacts.py
 │   │   └── references/{call-relationship-rules.md, function-design-rules.md,
 │   │                   GitHub-CLI.md, GitHub-submit.md,
-│   │                   resource-lifecycle-rules.md, rust-global-constraints.md}
+│   │                   resource-lifecycle-rules.md, rust-global-constraints.md,
+│   │                   rust-logging.md}
+│   ├── conformance-reviewer/
+│   │   └── SKILL.md
 │   ├── test-planner/
 │   │   ├── SKILL.md
 │   │   ├── assets/{unit-whitebox-test-process-template.md,
@@ -115,6 +131,10 @@ From-Issue-To-PR-Skill/
 │   │   ├── assets/{fn_doc.md, module_interface_doc.md}
 │   │   ├── evals/verify_doc_coverage.sh
 │   │   └── scripts/{ast_inspect.rs, extract_rustdoc_json.sh, generate_fn_docs.py}
+│   ├── ci-runner/
+│   │   ├── SKILL.md
+│   │   ├── evals/verify_artifacts.py
+│   │   └── references/{GitHub-CLI.md, GitHub-submit.md}
 │   └── pr-creator/
 │       ├── SKILL.md
 │       ├── evals/verify_artifacts.py
@@ -139,7 +159,7 @@ From-Issue-To-PR-Skill/
 | `hooks/` | 生命周期钩子目录：`hooks.json` 声明事件映射，同目录脚本存放钩子入口与公共库，不放业务逻辑 | 新增或调整 Hook 事件、钩子脚本时 |
 | `scripts/` | 插件级辅助脚本，存放与钩子无关的脚本（如 Codex 安装脚本），不承载业务逻辑 | 新增插件级辅助脚本时 |
 | `commands/` | 用户的阶段入口，正文只声明调用哪个 Skill，不重复 Skill 内规则 | 新增阶段或调整命令参数时 |
-| `skills/` | 8 个阶段 Skill 与 1 个管理角色的实际实现，每个目录内部按 skill目录架构规范组织 | 阶段职责变化时 |
+| `skills/` | 10 个主链路阶段 Skill、1 个独立步骤 Skill（`project-doc-sync`）与 1 个管理角色（`spec-manager`）的实际实现，每个目录内部按 skill目录架构规范组织 | 阶段职责变化时 |
 | `.agents/plugins/` | 市场登记信息，供分发与发现，不参与运行时加载 | 发布或版本变更时 |
 | `docs/` | 插件自身的规范、架构与安装文档，不放使用者项目的产物 | 规范或架构变化时 |
 | `README.md` | 面向使用者的定位、前置条件、安装与能力边界 | 对外可见行为变化时 |
@@ -147,6 +167,7 @@ From-Issue-To-PR-Skill/
 ### 目录约定
 
 - 使用者项目的产物一律落在其 `docs/dev-docs/<开发序号>/` 或 `docs/data-struct-and-interface/` 下，不写入本仓库。
+- 流程启动时由 `spec-manager` 预分配开发序号并创建 `docs/dev-docs/<开发序号>/` 骨架；A 需求文档直接写入 `docs/dev-docs/<开发序号>/<title>-requirement.md`，不设暂存目录，也不迁移需求文档。
 - 本仓库 `docs/` 只维护插件自身的规范、架构与安装说明；开发规范统一放在 `docs/development-standards/` 下。
 - `hooks/__pycache__/`、`scripts/__pycache__/` 为 Python 运行缓存，不属于源码，已由 `.gitignore` 的 `__pycache__/`、`*.pyc` 规则排除。
 - 新增 Skill 时在 `skills/` 下建同名目录并至少包含 `SKILL.md`；是否补 `references/`、`assets/`、`scripts/`、`evals/` 由该阶段是否需要决定。
