@@ -96,8 +96,8 @@ metadata:
 
 本步仅在预分配开发序号模式下执行。
 
-- 扫描 `docs/dev-docs/` 取最大序号 +1 作为候选序号。
-- 用 `AskUserQuestion` 请用户确认开发序号，选项给出上述候选，其他值由用户通过「Other」自行填写；`<开发序号>` 必须为正整数。
+- 开发序号已由流程入口用 `AskUserQuestion` 确认并传入时，直接沿用，不再重复提问。
+- 未传入开发序号时，扫描 `docs/dev-docs/` 取最大序号 +1 作为候选序号，并用 `AskUserQuestion` 请用户确认，其他值由用户通过「Other」自行填写；`<开发序号>` 必须为正整数。
 - `docs/dev-docs/<开发序号>/` 已存在时中断并用 `AskUserQuestion` 询问用户（选项为「沿用已有目录」「换序号新建」「取消本次执行」），禁止直接覆盖（`WORKSPACE_EXISTS`）。
 - 创建 `docs/dev-docs/<开发序号>/`，并预建 `task-list/`、`test-process/`、`task-report/`、`test-report/` 四个子目录；本模式不创建分支、不写 `dev-context.md`、不要求 A 需求文档已存在。
 - 人工复核：开发序号目录与四个子目录均已创建。
@@ -164,7 +164,7 @@ spec_manager(
   语言: "rust",                       // 必填：本版本仅支持 rust，其他值直接失败
   已确认Issue: string | null,         // allocate 可选：Q=是时为远端 Issue 链接；Q=否时为 null
   需求文档: string | null,             // allocate 必填：docs/dev-docs/<开发序号>/<title>-requirement.md；bootstrap / reserve 为 null
-  开发序号: number | null,            // reserve 必填、allocate 可选：用户已确认的序号；allocate 缺省沿用流程启动时预分配的序号
+  开发序号: number | null,            // reserve 必填、allocate 可选：流程入口已确认的序号；reserve 未提供时才由本 Skill 扫描候选并提问确认
   分支名: string | null,              // allocate 可选：有 Issue 为 feat/<Issue编号>-<简述>，无 Issue 为 feat/<开发序号>-<简述>
   工作区: Workspace[] | null,         // allocate 可选：本次开发工作区清单（名称 / 类型 / 目录），至少一条读写；缺省按仓库扫描与 A 需求文档给出候选，经用户逐项确认
   目录架构方案: string | null,        // 可选：用户确认的目录职责描述或推荐方案；缺省按扫描结果生成
