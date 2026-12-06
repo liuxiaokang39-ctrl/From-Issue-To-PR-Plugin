@@ -119,7 +119,7 @@ def _single_dev_index(project_dir: Path) -> tuple[Path, str] | None:
     dirs = sorted(
         path
         for path in root.iterdir()
-        if path.is_dir() and path.name != ".pending" and (path / lib.DEV_CONTEXT_FILE).is_file()
+        if path.is_dir() and (path / lib.DEV_CONTEXT_FILE).is_file()
     )
     if len(dirs) != 1:
         return None

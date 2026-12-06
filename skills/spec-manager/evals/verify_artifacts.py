@@ -16,8 +16,7 @@
 - 开发信息分配模式下额外校验：
   - docs/dev-docs/<开发序号>/ 及其下的 task-list/、test-process/、
     task-report/、test-report/ 四个子目录；
-  - docs/dev-docs/<开发序号>/ 下存在已迁移的 <title>-requirement.md，
-    且 docs/dev-docs/.pending/ 下无残留需求文档；
+  - docs/dev-docs/<开发序号>/ 下存在已确认的 <title>-requirement.md；
   - docs/dev-docs/<开发序号>/dev-context.md，登记值（开发序号、分支名、
     项目根目录）齐全且非占位，工作区表格（名称 / 类型 / 目录）至少一条「读写」，
     且目录为项目根相对路径并存在于项目根下。
@@ -39,7 +38,6 @@ _SPEC_DOCS = (
 )
 _MIGRATION_DIR = Path("docs") / "dev-standards" / "migration-info"
 _DEV_DOCS_DIR = Path("docs") / "dev-docs"
-_PENDING_DIR = _DEV_DOCS_DIR / ".pending"
 _CONTEXT_FILE = "dev-context.md"
 _SKELETON_DIRS = ("task-list", "test-process", "task-report", "test-report")
 _CONTEXT_FIELDS = ("开发序号", "分支名", "项目根目录")
@@ -149,23 +147,11 @@ def main(argv: list[str]) -> int:
                 if path.is_file() and path.name.endswith(_REQUIREMENT_SUFFIX)
             )
             if not requirement_docs:
-                print(f"  ✗ 缺少已迁移的 A 需求文档：<title>{_REQUIREMENT_SUFFIX}")
+                print(f"  ✗ 缺少 A 需求文档：<title>{_REQUIREMENT_SUFFIX}")
                 failures += 1
             else:
                 for path in requirement_docs:
                     print(f"  ✓ A 需求文档：{path}")
-
-            pending_dir = project_root / _PENDING_DIR
-            if pending_dir.is_dir():
-                residues = sorted(
-                    path
-                    for path in pending_dir.iterdir()
-                    if path.is_file() and path.name.endswith(_REQUIREMENT_SUFFIX)
-                )
-                if residues:
-                    names = "、".join(path.name for path in residues)
-                    print(f"  ✗ .pending 下仍有未迁移的需求文档：{names}")
-                    failures += 1
 
             context_path = index_dir / _CONTEXT_FILE
             values = _context_values(context_path)

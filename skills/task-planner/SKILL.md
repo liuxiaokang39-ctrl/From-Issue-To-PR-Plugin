@@ -20,7 +20,7 @@ metadata:
 
 1. **开发文档已定稿**：`docs/dev-docs/<开发序号>/` 下存在 `<title>-dev-doc.md`，且已定稿。不满足时回到 `dev-doc-writer` 阶段，不自行脑补设计。
 2. **同目录流程图存在**：`docs/dev-docs/<开发序号>/` 下存在与开发文档同名的 `<title>-flowchart.md`。不满足时回到 `dev-doc-writer` 阶段。
-3. **开发序号已登记**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值，且与本次开发文档、流程图一致，任务目录 `docs/dev-docs/<开发序号>/task-list/` 可确定。登记文件缺失或与开发文档不一致时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段，不得自行编号或向用户另行确认序号。
+3. **开发序号已登记**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值，独立调用时从 `docs/dev-docs/*/dev-context.md` 定位（唯一候选直接使用，多个候选用 `AskUserQuestion` 确认，无候选时中断并提示改用 `/prompts:fitp-workflow`），且与本次开发文档、流程图一致，任务目录 `docs/dev-docs/<开发序号>/task-list/` 可确定。登记文件缺失或与开发文档不一致时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段，不得自行编号或向用户另行确认序号。
 4. **脚本运行环境可用**：能执行 `python scripts/topo_sort.py`（Python 3.9+，含 `graphlib`）。不可用时提示用户安装或启用 Python 环境，不得以手工排序替代。
 5. **当前分支为登记分支**：执行前用 `git branch --show-current` 检查当前分支是否为 `docs/dev-docs/<开发序号>/dev-context.md` 登记的「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
 

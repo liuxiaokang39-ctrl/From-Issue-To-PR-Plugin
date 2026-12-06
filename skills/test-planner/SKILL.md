@@ -22,7 +22,7 @@ metadata:
 2. **A 需求文档存在**：`docs/dev-docs/<开发序号>/` 下存在 `<title>-requirement.md` 且内容非空。不满足时中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后重新执行本阶段。
 3. **任务清单与执行顺序存在**：`docs/dev-docs/<开发序号>/task-list/` 下存在 `execution-order.md` 与其中引用的任务文件 `<seq>-<task-title>.md`。不满足时中断；使用 `-stage=task` 补齐任务清单后重新执行本阶段。
 4. **工作区代码可读**：登记文件中的工作区目录存在且可逐文件读取（只读与读写工作区均可读取）。不满足时中断，向人类确认被测工作区范围后再执行。
-5. **开发序号可确定**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值，且与开发文档、流程图、A 需求文档与 `task-list/` 所在目录一致。登记文件缺失或不一致时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段，不自行编号或向人类另行确认序号。
+5. **开发序号可确定**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值，独立调用时从 `docs/dev-docs/*/dev-context.md` 定位（唯一候选直接使用，多个候选用 `AskUserQuestion` 确认，无候选时中断并提示改用 `/prompts:fitp-workflow`），且与开发文档、流程图、A 需求文档与 `task-list/` 所在目录一致。登记文件缺失或不一致时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段，不自行编号或向人类另行确认序号。
 6. **当前分支为登记分支**：执行前用 `git branch --show-current` 检查当前分支是否为登记的「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
 
 ## 执行约束

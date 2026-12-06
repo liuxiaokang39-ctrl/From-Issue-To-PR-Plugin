@@ -19,7 +19,7 @@ metadata:
 ## 必要前提
 
 1. **输入必须是已确认的 A 需求文档**：`docs/dev-docs/<开发序号>/` 下存在本次开发的 A 需求文档 `<title>-requirement.md` 且已经人类确认。不存在或未确认时中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后重新执行本阶段，不自行脑补需求。
-2. **开发序号与标题可确定**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值；`<title>` 直接取 A 需求文档文件名中的英文 kebab-case 短名，三份产物共用同一短名。登记文件缺失时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段；短名无法确定时用 `AskUserQuestion` 向人类提问。
+2. **开发序号与标题可确定**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值，独立调用时从 `docs/dev-docs/*/dev-context.md` 定位（唯一候选直接使用，多个候选用 `AskUserQuestion` 确认，无候选时中断并提示改用 `/prompts:fitp-workflow`）；`<title>` 直接取 A 需求文档文件名中的英文 kebab-case 短名，三份产物共用同一短名。登记文件缺失时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段；短名无法确定时用 `AskUserQuestion` 向人类提问。
 3. **工作区可检查**：登记文件中的工作区目录可读取（只读与读写工作区均可读取，可为空目录）。不满足时中断，使用 `AskUserQuestion` 向人类确认工作区范围后再执行（`INPUT_INVALID`）。
 4. **当前分支为登记分支**：执行前用 `git branch --show-current` 检查当前分支是否为 `docs/dev-docs/<开发序号>/dev-context.md` 登记的「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
 

@@ -18,7 +18,7 @@ metadata:
 
 ## 必要前提
 
-1. **开发信息已登记**：`docs/dev-docs/<开发序号>/dev-context.md` 存在，含开发序号、分支名、项目根目录与工作区表格（至少一条「读写」）。不满足时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`）。
+1. **开发信息已登记**：`docs/dev-docs/<开发序号>/dev-context.md` 存在，含开发序号、分支名、项目根目录与工作区表格（至少一条「读写」）；独立调用时从 `docs/dev-docs/*/dev-context.md` 定位开发序号（唯一候选直接使用，多个候选用 `AskUserQuestion` 确认，无候选时中断并提示改用 `/prompts:fitp-workflow`）。不满足时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`）。
 2. **三份设计产物存在且同名**：`docs/dev-docs/<开发序号>/` 下同时存在 `<title>-flowchart.md`、`<title>-dev-doc.md`、`<title>-interface-contract.md`，三者 `<title>` 一致且内容非空。不满足时中断，回到 `dev-doc-writer` 补齐设计（`DESIGN_MISSING`）。
 3. **当前分支为登记分支**：执行前在项目根目录内用 `git branch --show-current` 检查；不是时切换到登记「分支名」，切换失败中断（`BRANCH_MISMATCH`）。
 4. **审查基线可取得**：`main` 或 `origin/main` 存在，且能计算其与 HEAD 的 merge-base。不满足时中断，用 `AskUserQuestion` 确认审查基线后再执行（`BASELINE_UNAVAILABLE`）。
@@ -34,7 +34,8 @@ metadata:
 - 必须：实质性不一致（期望行为、状态流转、公有接口签名、入参 / 出参字段与类型、错误码、数据结构、幂等规则）即判不通过；命名风格、格式化、注释、代码组织等不影响契约的差异只记录、不阻断。
 - 必须：审查不通过时先在对话中简述差异，再用 `AskUserQuestion` 给出三个选项：「修改现有代码对齐原设计（由 implementer 修复）」「修改设计文档对齐现有代码」「暂不处理，仅保留审查结论」，不得替用户拍板。
 - 必须：命令输出按触发来源区分——触发来源为 `implementer` 或本 Skill 独立调用时，由本 Skill 输出命令：通过输出 `-stage=test-plan`，不通过按用户选择输出 `-reStage=implement` / `-reStage=dev-doc`，选择「暂不处理」时不输出命令；触发来源为 `test-runner` / `ci-runner` 时，本 Skill 不输出任何命令，只回传「结论 + 建议去向」，由调用方在结束其阶段时输出。
-- 必须：审查结论不落盘，因此需要输出回流命令时（含由调用方转出）固定使用提示语「请在本对话直接输入下方命令」，让用户留在当前对话继续；审查通过且由本 Skill 输出时，建议在新对话输入下一阶段命令。
+- 必须：允许执行编译与静态检查命令（如 `cargo check`、`cargo build`、`cargo clippy`、`cargo fmt`）；禁止执行 `cargo test`、`cargo run` 或任何运行测试代码的命令，测试执行属于 `test-runner` 阶段。
+- 必须：审查结论不落盘；需要输出回流命令时（含由调用方转出）统一使用提示语「如有其他补充，可在对话框继续说明；如无其他补充，则复制此命令并在对话框输入以执行下一阶段」。
 - 禁止：修改代码或设计以迁就审查结论；发现设计本身有问题时只能建议回流 `dev-doc-writer`，不得自行改文档。
 - 禁止：把审查差异与结论写成文件；差异与结论只出现在对话中。
 - 只能写入：无（不新增、不修改任何文件或目录）。
@@ -88,9 +89,9 @@ metadata:
   3. 按触发来源处理：
      - 触发来源为 `implementer` 或独立调用 → 按建议去向输出 `/prompts:fitp-workflow -devId=<开发序号> -reStage=implement` 或 `-reStage=dev-doc`；
      - 触发来源为 `test-runner` / `ci-runner` → 不输出命令，把「结论：不通过 + 用户选择 + 建议去向」交回调用方，由调用方在结束阶段时输出；
-  4. 需要输出回流命令时（含由调用方转出），必须使用提示语「请在本对话直接输入下方命令」，并说明不要新开对话，以免差异上下文丢失。
+  4. 需要输出回流命令时（含由调用方转出），必须使用提示语「如有其他补充，可在对话框继续说明；如无其他补充，则复制此命令并在对话框输入以执行下一阶段」。
 - **通过**：
-  - 触发来源为 `implementer` 或独立调用 → 输出 `/prompts:fitp-workflow -devId=<开发序号> -stage=test-plan`，按其他阶段的惯例建议在新对话输入该命令；
+  - 触发来源为 `implementer` 或独立调用 → 输出 `/prompts:fitp-workflow -devId=<开发序号> -stage=test-plan`，并按统一提示语给出该命令；
   - 触发来源为 `test-runner` / `ci-runner` → 把「通过」与差异汇总交回调用方，由调用方继续本阶段，不输出跨阶段命令。
 - **通过（无业务代码变动）**：按上一条相同规则输出结论与命令，或交回调用方，并在结论中注明无业务代码变动。
 
@@ -167,7 +168,7 @@ SkillError {
 审查基线：main
 ```
 
-关键步骤：读取 `docs/dev-docs/12/dev-context.md` 与三份设计产物 → 切换到 `feat/12-order-status` → 用 merge-base 取得 6 个文件改动 → 过滤掉 2 个测试文件与 1 处纯注释改动 → 比对状态集合、接口字段与错误码，无实质性差异 → 结论通过 → 输出 `-stage=test-plan`，建议在新对话输入。
+关键步骤：读取 `docs/dev-docs/12/dev-context.md` 与三份设计产物 → 切换到 `feat/12-order-status` → 用 merge-base 取得 6 个文件改动 → 过滤掉 2 个测试文件与 1 处纯注释改动 → 比对状态集合、接口字段与错误码，无实质性差异 → 结论通过 → 输出 `-stage=test-plan`，并按统一提示语给出命令。
 
 输出：
 
@@ -191,7 +192,7 @@ errors: []
 审查基线：main
 ```
 
-关键步骤：diff 显示 `refund_service.rs` 只处理「审批通过」，未处理开发文档定义的「审批驳回后回到已支付」状态流转 → 记录实质性差异 1 条 → 对话简述差异 → `AskUserQuestion` 三选一，用户选择「由 implementer 修复」→ 输出回流命令 `-reStage=implement`，提示语为「请在本对话直接输入下方命令」。
+关键步骤：diff 显示 `refund_service.rs` 只处理「审批通过」，未处理开发文档定义的「审批驳回后回到已支付」状态流转 → 记录实质性差异 1 条 → 对话简述差异 → `AskUserQuestion` 三选一，用户选择「由 implementer 修复」→ 输出回流命令 `-reStage=implement`，提示语为「如有其他补充，可在对话框继续说明；如无其他补充，则复制此命令并在对话框输入以执行下一阶段」。
 
 输出：
 

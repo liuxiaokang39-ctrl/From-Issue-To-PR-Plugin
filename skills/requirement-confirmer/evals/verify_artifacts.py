@@ -5,7 +5,7 @@
     python evals/verify_artifacts.py <需求文档所在目录>
 
 示例：
-    python evals/verify_artifacts.py docs/dev-docs/.pending
+    python evals/verify_artifacts.py docs/dev-docs/<开发序号>
     python evals/verify_artifacts.py docs/dev-docs/001
 
 约定产物为目录下的 `<title>-requirement.md`，`<title>` 为英文 kebab-case

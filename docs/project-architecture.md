@@ -31,12 +31,13 @@
 ```mermaid
 flowchart TD
     Start([开始]) --> M1[管理：流程启动时检查项目现状<br/>生成 / 更新开发规范]
-    M1 --> A[需求确认<br/>写 .pending 需求文档]
+    M1 --> M0[管理：预分配开发序号<br/>创建序号目录骨架]
+    M0 --> A[需求确认<br/>写序号目录需求文档]
 
     A --> Q{是否创建 Issue?}
     Q -- 是 --> A2[创建 Issue]
     Q -- 否 --> M2
-    A2 --> M2[管理门禁：一次性分配开发序号、分支、工作区（只读 / 读写）<br/>迁移需求文档并写 dev-context.md 登记文件]
+    A2 --> M2[管理门禁：分配分支与工作区（只读 / 读写）<br/>写 dev-context.md 登记文件]
 
     subgraph DESIGN[设计阶段]
         M2 --> B[制作 / 更新状态流转流程图]
@@ -52,7 +53,7 @@ flowchart TD
         G --> H{测试结果判断}
     end
 
-    H -- 通过 --> I[同步项目文档与实际代码]
+    H -- 通过 --> L[CI 测试（PR 流水线）]
     H -- 不通过 --> J{失败原因定位}
 
     E2 -- 不通过 --> Q2{差异处理}
@@ -60,7 +61,6 @@ flowchart TD
     Q2 -- 修改设计 --> C
     Q2 -- 暂不处理 --> Z([结束并保留审查结论])
 
-    I --> L[CI 测试（PR 流水线）]
     L --> M{CI 测试结果判断}
 
     M -- 通过 --> N[提交 PR<br/>补全标题正文并转为可评审]
@@ -84,22 +84,22 @@ flowchart TD
     classDef decision fill:#f8d7da,stroke:#a94442,stroke-width:1.5px,color:#333;
     classDef delivery fill:#d9edf7,stroke:#31708f,stroke-width:1.5px,color:#333;
 
-    class M1,M2 management;
+    class M1,M0,M2 management;
     class Q,H,J,M,E2,Q2 decision;
-    class I,L,N,End,Z delivery;
+    class L,N,End,Z delivery;
 ```
 
-> 顺序说明：测试通过后先同步项目文档（I），再进入 CI 测试（L / M）；CI 通过后才提交可评审 PR（N）。旧版「先提交 PR、后跑 CI」的顺序已废弃。
+> 顺序说明：测试通过后直接进入 CI 测试（L / M），CI 通过后才提交可评审 PR（N）。旧版「先提交 PR、后跑 CI」的顺序已废弃；`project-doc-sync` 已移出主链路，需要时通过 `/prompts:fitp-doc-sync` 独立执行。
 
-> 审查说明：E2 在 `implementer` 完成后必审，审查基线为登记分支相对 `main` 的业务实现代码差异，排除注释、测试代码、CI / 依赖配置与文档；`test-runner` 在实现缺陷（K）修复后、`ci-runner` 在其修复改动涉及业务实现代码时触发同一审查动作，审查通过后按原路径继续（K 修复后回 G 复测）。审查只读、不修改代码、不写本地文件，不通过时由用户选择 implementer 修复、修改设计或暂不处理；审查结论只在当前对话中保留，不通过且选择处理去向时回流命令须在本对话执行，避免差异上下文丢失。
+> 审查说明：E2 在 `implementer` 完成后必审，审查基线为登记分支相对 `main` 的业务实现代码差异，排除注释、测试代码、CI / 依赖配置与文档；`test-runner` 在实现缺陷（K）修复后、`ci-runner` 在其修复改动涉及业务实现代码时触发同一审查动作，审查通过后按原路径继续（K 修复后回 G 复测）。审查只读、不修改代码、不写本地文件，不通过时由用户选择 implementer 修复、修改设计或暂不处理；审查结论只在当前对话中保留。
 
 ### 2.3 状态与 Skill 的对应关系
 
 | 状态 | 承担 Skill | 主要输入 | 主要产物 |
 | --- | --- | --- | --- |
-| A 需求明确 | `requirement-confirmer` | 用户口述需求、项目背景或已有 Issue | `docs/dev-docs/.pending/<title>-requirement.md`（经用户确认的 A 需求文档）；询问「是否创建 Issue」 |
+| A 需求明确 | `requirement-confirmer` | 用户口述需求、项目背景或已有 Issue、流程启动时已确认的开发序号 | `docs/dev-docs/<开发序号>/<title>-requirement.md`（经用户确认的 A 需求文档）；询问「是否创建 Issue」 |
 | A2 创建 Issue | `issue-writer` | A 需求文档 | 远端 Issue（链接 + 编号）；不写本地留档 |
-| 管理：规范与开发信息（不占阶段序号） | `spec-manager` | 项目代码与目录现状（规范检查）；A 需求文档与可选 Issue（开发信息分配） | `docs/dev-standards/rust-coding-standards.md`、`docs/dev-standards/project-architecture-standards.md`、`docs/dev-docs/<开发序号>/` 目录骨架、迁移后的 `docs/dev-docs/<开发序号>/<title>-requirement.md`、`docs/dev-docs/<开发序号>/dev-context.md`（开发序号、分支名、项目根目录、工作区表格）与分支（有 Issue 为 `feat/<Issue编号>-<简述>`，无 Issue 为 `feat/<开发序号>-<简述>`） |
+| 管理：规范与开发信息（不占阶段序号） | `spec-manager` | 项目代码与目录现状（规范检查）；用户确认的开发序号（预分配）；A 需求文档与可选 Issue（开发信息分配） | `docs/dev-standards/rust-coding-standards.md`、`docs/dev-standards/project-architecture-standards.md`、流程启动时预分配的 `docs/dev-docs/<开发序号>/` 目录骨架、`docs/dev-docs/<开发序号>/dev-context.md`（开发序号、分支名、项目根目录、工作区表格）与分支（有 Issue 为 `feat/<Issue编号>-<简述>`，无 Issue 为 `feat/<开发序号>-<简述>`） |
 | B 制作状态流转流程图 | `dev-doc-writer` | 已确认的 A 需求文档 | `docs/dev-docs/<开发序号>/<title>-flowchart.md`（状态流转） |
 | C 制作开发文档 | `dev-doc-writer` | A 需求文档、代码库上下文、状态流转流程图 | `docs/dev-docs/<开发序号>/<title>-interface-contract.md`、`<title>-dev-doc.md`（数据结构、函数定义） |
 | D 拆分任务 | `task-planner` | 开发文档与流程图 | `docs/dev-docs/<开发序号>/task-list/` 下的任务文件与 `执行顺序.md` |
@@ -107,11 +107,11 @@ flowchart TD
 | E2 代码符合性审查 | `conformance-reviewer` | 登记分支相对 `main` 的业务实现代码 diff；状态流转流程图、开发文档、公有接口契约 | 对话中的差异清单与通过 / 不通过结论（不写本地文件）；不通过时询问处理去向 |
 | F 制作测试流程 | `test-planner` | A 需求文档、开发文档、真实实现 | `docs/dev-docs/<开发序号>/test-process/` 三份测试流程文档及所需资源（允许整层跳过并标注） |
 | G / H / J / R1 / K 执行测试与修复 | `test-runner` | 三份测试流程文档、工作区代码 | 执行记录、`docs/dev-docs/<开发序号>/test-report/` 测试报告；实现缺陷（K）修复代码与复测结果；本地环境 / 依赖（R1）修复记录；测试 / 用例缺陷（F）与设计缺陷（C）的失败报告 |
-| I 同步项目文档与实际代码 | `project-doc-sync` | 测试通过的 Rust 代码、rustdoc JSON 与 AST 事实、现有项目文档 | 公有接口源码 `///` 文档、`docs/data-struct-and-interface/<模块名>/` 模块接口与数据结构文档、项目说明（本版本仅支持 Rust）；不更新 `dev-context.md` |
+| 独立步骤：同步项目文档与实际代码（不在主链路） | `project-doc-sync` | 当前 Rust 代码、rustdoc JSON 与 AST 事实、现有项目文档 | 公有接口源码 `///` 文档、`docs/data-struct-and-interface/<模块名>/` 模块接口与数据结构文档（本版本仅支持 Rust）；不更新 `dev-context.md`，不要求测试报告已通过 |
 | L / M CI 测试 | `ci-runner` | 登记分支、A 需求文档、开发文档、测试报告 | 草稿 PR、CI 检查结果；R2 只修复 CI / 依赖 / 流水线配置；不写本地 CI 报告 |
 | N 提交 PR | `pr-creator` | 草稿 PR、A 需求文档、开发文档、测试报告 | 同一个 PR 的标题与正文、转为可评审；不写本地 PR 副本 |
 
-> B 与 C 由 `dev-doc-writer` 一并产出、均需人类批准后定稿：状态流转流程图是后续任务拆分、编码、测试与 CI 修复的共同设计基线。`spec-manager` 是管理角色、不占阶段序号：流程启动时由入口命令调用一次做规范检查（生成 / 更新两份规范，变更写迁移信息）；`requirement-confirmer` 确认 A 需求文档后调用一次，一次性分配开发序号、分支与本次开发工作区，创建目录骨架、迁移 `.pending` 需求文档并写入 `dev-context.md`。开发规范、序号目录骨架、开发上下文登记文件与开发分支只由 `spec-manager` 创建与登记，其他 Skill 只读规范、只按登记值执行；分支只登记名称、不锁定，由各阶段执行前按登记值自检并切换。I 由 `project-doc-sync` 承担，只回写项目文档，不改动开发文档，也不更新 `dev-context.md`。E2 由 `conformance-reviewer` 承担，只读审查业务实现与三份设计产物是否一致，不修改代码与设计，也不写任何本地产物。
+> B 与 C 由 `dev-doc-writer` 一并产出、均需人类批准后定稿：状态流转流程图是后续任务拆分、编码、测试与 CI 修复的共同设计基线。`spec-manager` 是管理角色、不占阶段序号：流程启动时由入口命令调用一次做规范检查（生成 / 更新两份规范，变更写迁移信息），随后预分配开发序号并创建 `docs/dev-docs/<开发序号>/` 目录骨架；`requirement-confirmer` 确认 A 需求文档后调用一次，分配分支与本次开发工作区并写入 `dev-context.md`。开发规范、序号目录骨架、开发上下文登记文件与开发分支只由 `spec-manager` 创建与登记，其他 Skill 只读规范、只按登记值执行；分支只登记名称、不锁定，由各阶段执行前按登记值自检并切换。`project-doc-sync` 是独立步骤，只回写项目文档，不改动开发文档，也不更新 `dev-context.md`，可随时通过 `/prompts:fitp-doc-sync` 单独执行。E2 由 `conformance-reviewer` 承担，只读审查业务实现与三份设计产物是否一致，不修改代码与设计，也不写任何本地产物。
 
 ### 2.4 各 Skill 职责
 
@@ -119,14 +119,14 @@ flowchart TD
 | --- | --- | --- |
 | `requirement-confirmer` | 帮助开发者收敛真实需求，写 A 需求文档，并询问是否创建 Issue；Q=是调用 `issue-writer`，Q=否直接调用 `spec-manager` | A |
 | `issue-writer` | 读取 A 需求文档，确认 Issue 正文与远端仓库类型并创建远端 Issue；不分配开发信息、不写本地留档 | A2 |
-| `spec-manager` | 管理角色：建立并维护开发规范，一次性分配开发序号、分支与工作区清单（至少一条读写），创建目录骨架、迁移 `.pending` 需求文档并写登记文件 | 管理角色（不占阶段序号） |
+| `spec-manager` | 管理角色：建立并维护开发规范，流程启动时预分配开发序号并创建目录骨架；需求确认后分配分支与工作区清单（至少一条读写）并写登记文件 | 管理角色（不占阶段序号） |
 | `dev-doc-writer` | 根据 A 需求文档制作状态流转流程图、公有接口契约与开发文档 | B、C |
 | `task-planner` | 将开发文档根据状态流转拆分成任务列表 | D |
 | `implementer` | 根据任务列表编写代码，并为关键 Rust 任务补 tracing 日志 | E |
 | `conformance-reviewer` | 在代码变动后（不含注释）只读审查业务实现是否符合状态流转流程图、开发文档与公有接口契约；`implementer` 后必审，`test-runner` 与 `ci-runner` 仅在改动业务实现代码后触发；不修改代码、不写本地文件 | E2 |
 | `test-planner` | 根据 A 需求文档、状态流转、开发文档、真实代码制作测试流程 | F |
 | `test-runner` | 执行测试并判断结果，处理实现缺陷（K）与本地环境 / 依赖问题（R1），对测试 / 用例缺陷（F）与设计缺陷（C）产出失败报告 | G、H、J、R1、K |
-| `project-doc-sync` | 根据实际代码更新项目文档（I），不更新 `dev-context.md` | I |
+| `project-doc-sync` | 独立步骤：根据实际代码更新项目文档，不更新 `dev-context.md`，不在主链路中 | 独立步骤（不占阶段序号） |
 | `ci-runner` | 创建或复用草稿 PR 触发 CI、监控并判断结果，只修复 CI / 依赖 / 流水线配置（R2），业务实现缺陷回流 `test-runner` | L、M |
 | `pr-creator` | 复用 CI 草稿 PR，补全标题与正文并转为可评审（N），不做 CI 与代码修复 | N |
 
@@ -141,13 +141,13 @@ flowchart TD
 | H → J → C | 设计缺陷（按已批准的状态流转图实现仍无法完成需求） | C 制作开发文档 | 设计本身不合理，须重新设计开发文档与流程图，再重新拆分与实现 |
 | H → J → F | 测试 / 用例缺陷（测试流程或断言不合理） | F 制作测试流程 | 由 `test-planner` 重新校准测试流程后回到 G |
 | M → J → R2 → L | CI / 流水线问题（构建、依赖、配置、流水线） | L CI 测试 | 由 `ci-runner` 只修复 CI / 依赖 / 流水线配置后重新触发 CI |
-| M → J → K → G | CI 暴露的业务实现缺陷 | G 执行测试 | 由 `test-runner` 修正实现后重新执行测试，再进入 I / L / M |
+| M → J → K → G | CI 暴露的业务实现缺陷 | G 执行测试 | 由 `test-runner` 修正实现后重新执行测试，再进入 L / M |
 | M → J → C / F | CI 暴露的设计或测试 / 用例缺陷 | C / F | 按设计缺陷或测试 / 用例缺陷回到对应阶段 |
 | E2 → E | 实现与设计不一致，用户选择由 `implementer` 修复 | E 编写代码 | 修改代码对齐原设计后重新进入 E2 审查 |
 | E2 → C | 用户选择修改设计 | C 制作开发文档 | 不以代码迁就审查结论，设计变更须经 `dev-doc-writer` 重新定稿 |
 | E2 → 结束 | 用户选择暂不处理 | 结束并保留审查结论 | 不进入后续阶段，差异仅保留在对话中 |
 
-`I 同步项目文档与实际代码` 位于「测试通过」与「CI 测试」之间：只有经测试验证的代码才回写项目文档，保证项目文档与真实实现一致。`L / M CI 测试` 由 `ci-runner` 执行，通过后才由 `pr-creator` 在 N 阶段把同一个草稿 PR 转为可评审；CI 不通过时不允许绕过 CI 直接提交 PR。开发文档（含流程图）是本次开发的迁移记录，不随代码回写，也不再作为项目现状的依据。E2 不通过属于回流，使用 `-reStage=implement`（修改代码对齐设计）或 `-reStage=dev-doc`（修改设计）；选择「暂不处理」时不输出命令。
+`project-doc-sync` 是独立步骤，不在主链路中：需要同步项目文档时通过 `/prompts:fitp-doc-sync` 单独执行，不要求测试报告已通过。`L / M CI 测试` 由 `ci-runner` 执行，通过后才由 `pr-creator` 在 N 阶段把同一个草稿 PR 转为可评审；CI 不通过时不允许绕过 CI 直接提交 PR。开发文档（含流程图）是本次开发的迁移记录，不随代码回写，也不再作为项目现状的依据。E2 不通过属于回流，使用 `-reStage=implement`（修改代码对齐设计）或 `-reStage=dev-doc`（修改设计）；选择「暂不处理」时不输出命令。
 
 ## 3. 「设计错误」的定义
 

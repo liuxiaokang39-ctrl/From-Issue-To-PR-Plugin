@@ -40,7 +40,7 @@ def _latest_index_dir(project_dir: Path) -> Path | None:
     if not root.is_dir():
         return None
     dirs = sorted(
-        (path for path in root.iterdir() if path.is_dir() and path.name != ".pending"),
+        (path for path in root.iterdir() if path.is_dir()),
         key=lambda p: p.name,
     )
     return dirs[-1] if dirs else None

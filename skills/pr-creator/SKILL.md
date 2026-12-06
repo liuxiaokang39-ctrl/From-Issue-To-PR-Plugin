@@ -19,7 +19,7 @@ metadata:
 ## 必要前提
 
 1. **CI 草稿 PR 已存在且通过**：能按登记分支找到 `ci-runner` 创建的打开草稿 PR，且 `gh pr checks <PR编号>` 显示全部检查通过；不满足时中断，回到 `ci-runner`（`CI_NOT_READY`）。
-2. **开发信息已登记**：分支名、项目根目录与开发序号取自 `docs/dev-docs/<开发序号>/dev-context.md`；登记文件缺失或不一致时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`）。执行前用 `git branch --show-current` 检查当前分支是否为登记「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
+2. **开发信息已登记**：分支名、项目根目录与开发序号取自 `docs/dev-docs/<开发序号>/dev-context.md`，独立调用时从 `docs/dev-docs/*/dev-context.md` 定位开发序号（唯一候选直接使用，多个候选用 `AskUserQuestion` 确认，无候选时中断并提示改用 `/prompts:fitp-workflow`）；登记文件缺失或不一致时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`）。执行前用 `git branch --show-current` 检查当前分支是否为登记「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
 3. **PR 内容来源齐备**：`docs/dev-docs/<开发序号>/` 下存在 A 需求文档 `<title>-requirement.md`、开发文档 `<title>-dev-doc.md` 与 `test-report/test-report.md`（或远端 Issue 链接可读取）；缺失时用 `AskUserQuestion` 向用户询问后再写，不得写成未确认内容（`DOCS_MISSING`）。
 4. **git 与 gh 可用**：`git status` 与 `gh auth status` 均能成功执行；不满足时中断并保留原始报错（`GIT_UNAVAILABLE`）。
 

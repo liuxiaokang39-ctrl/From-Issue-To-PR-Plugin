@@ -67,8 +67,18 @@ From-Issue-To-PR-Skill/
 ├── scripts/
 │   └── install_codex.py              # Codex 安装脚本：commands/ → ~/.codex/prompts
 ├── commands/
-│   ├── fitp-workflow.md              # 全流程入口：启动检查、需求询问、逐阶段推进与 -devId/-stage/-reStage 断点续跑
-│   └── fitp-issueWriter.md           # 独立需求确认入口：requirement-confirmer + issue-writer，只创建远端 Issue
+│   ├── fitp-workflow.md              # 全流程入口：启动检查、确认开发序号、需求询问、逐阶段推进与 -devId/-stage/-reStage 断点续跑
+│   ├── fitp-issueWriter.md           # 独立创建 Issue 入口：按 -devId 读取已确认需求文档，只调用 issue-writer
+│   ├── fitp-requirement.md           # 阶段独立入口：requirement-confirmer
+│   ├── fitp-dev-doc.md               # 阶段独立入口：dev-doc-writer
+│   ├── fitp-task.md                  # 阶段独立入口：task-planner
+│   ├── fitp-implement.md             # 阶段独立入口：implementer
+│   ├── fitp-review.md                # 阶段独立入口：conformance-reviewer
+│   ├── fitp-test-plan.md             # 阶段独立入口：test-planner
+│   ├── fitp-test-run.md              # 阶段独立入口：test-runner
+│   ├── fitp-doc-sync.md              # 独立步骤入口：project-doc-sync（不在主链路）
+│   ├── fitp-ci.md                    # 阶段独立入口：ci-runner
+│   └── fitp-pr.md                    # 阶段独立入口：pr-creator
 ├── skills/
 │   ├── requirement-confirmer/
 │   │   ├── SKILL.md
@@ -149,7 +159,7 @@ From-Issue-To-PR-Skill/
 | `hooks/` | 生命周期钩子目录：`hooks.json` 声明事件映射，同目录脚本存放钩子入口与公共库，不放业务逻辑 | 新增或调整 Hook 事件、钩子脚本时 |
 | `scripts/` | 插件级辅助脚本，存放与钩子无关的脚本（如 Codex 安装脚本），不承载业务逻辑 | 新增插件级辅助脚本时 |
 | `commands/` | 用户的阶段入口，正文只声明调用哪个 Skill，不重复 Skill 内规则 | 新增阶段或调整命令参数时 |
-| `skills/` | 11 个阶段 Skill 与 1 个管理角色的实际实现，每个目录内部按 skill目录架构规范组织 | 阶段职责变化时 |
+| `skills/` | 10 个主链路阶段 Skill、1 个独立步骤 Skill（`project-doc-sync`）与 1 个管理角色（`spec-manager`）的实际实现，每个目录内部按 skill目录架构规范组织 | 阶段职责变化时 |
 | `.agents/plugins/` | 市场登记信息，供分发与发现，不参与运行时加载 | 发布或版本变更时 |
 | `docs/` | 插件自身的规范、架构与安装文档，不放使用者项目的产物 | 规范或架构变化时 |
 | `README.md` | 面向使用者的定位、前置条件、安装与能力边界 | 对外可见行为变化时 |
@@ -157,7 +167,7 @@ From-Issue-To-PR-Skill/
 ### 目录约定
 
 - 使用者项目的产物一律落在其 `docs/dev-docs/<开发序号>/` 或 `docs/data-struct-and-interface/` 下，不写入本仓库。
-- A 阶段的 A 需求文档先落在 `docs/dev-docs/.pending/<title>-requirement.md`，由 `spec-manager` 在分配开发信息时迁移到 `docs/dev-docs/<开发序号>/`；`.pending` 只作暂存，迁移后不得残留同名文件。
+- 流程启动时由 `spec-manager` 预分配开发序号并创建 `docs/dev-docs/<开发序号>/` 骨架；A 需求文档直接写入 `docs/dev-docs/<开发序号>/<title>-requirement.md`，不设暂存目录，也不迁移需求文档。
 - 本仓库 `docs/` 只维护插件自身的规范、架构与安装说明；开发规范统一放在 `docs/development-standards/` 下。
 - `hooks/__pycache__/`、`scripts/__pycache__/` 为 Python 运行缓存，不属于源码，已由 `.gitignore` 的 `__pycache__/`、`*.pyc` 规则排除。
 - 新增 Skill 时在 `skills/` 下建同名目录并至少包含 `SKILL.md`；是否补 `references/`、`assets/`、`scripts/`、`evals/` 由该阶段是否需要决定。

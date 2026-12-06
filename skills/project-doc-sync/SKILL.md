@@ -1,30 +1,29 @@
 ---
 name: project-doc-sync
-description: 项目文档同步阶段（本版本仅支持 Rust）：测试通过后，以 rustdoc JSON 为可信底座、syn AST 补全缺失信息，按固定 Rustdoc Markdown 格式更新公有接口的源码 `///` 文档，并按模块生成 `docs/data-struct-and-interface/<模块名>/` 下的接口与数据结构文档，给出未确认字段清单，不臆造任何事实。仅在用户显式调用本 Skill（如 `$project-doc-sync`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发。
+description: 项目文档同步（独立步骤，本版本仅支持 Rust）：以 rustdoc JSON 为可信底座、syn AST 补全缺失信息，按固定 Rustdoc Markdown 格式更新公有接口的源码 `///` 文档，并按模块生成 `docs/data-struct-and-interface/<模块名>/` 下的接口与数据结构文档，给出未确认字段清单，不臆造任何事实；不在主链路中，可随时独立执行，不强制依赖测试报告。仅在用户显式调用本 Skill（如 `$project-doc-sync`）或由 `/prompts:fitp-doc-sync` 调度时使用，不得因对话中出现相关关键词自动触发。
 compatibility: python3.12+；Rust nightly 工具链（rustup）、rust-script（依赖 syn、quote、proc-macro2、serde、serde_json）、rustdoc-json-to-markdown 或 rustdoc-llms、cargo，以及可执行 bash 脚本的 shell（Git Bash 或 WSL）。
 metadata:
   author: XK_XK
-  version: 1.1
+  version: 1.2
 ---
 
 # project-doc-sync
 
-把测试通过后的真实代码同步回「项目文档」，使项目文档始终描述项目当前状态。本 Skill 只负责 I 阶段，位于 `test-runner` 之后、`ci-runner` 之前，只产出项目文档（源码 `///` 与模块文档），不更新 `dev-context.md`，不产出开发文档；本版本只处理 Rust 项目，其他语言暂不支持。
+把真实代码同步回「项目文档」，使项目文档始终描述项目当前状态。本 Skill 是独立步骤，不在主链路中：只产出项目文档（源码 `///` 与模块文档），不更新 `dev-context.md`，不产出开发文档；需要时通过 `/prompts:fitp-doc-sync` 单独执行，不要求测试报告已通过。本版本只处理 Rust 项目，其他语言暂不支持。
 
 ## 适用场景
 
-- 适用：仅在用户显式调用本 Skill（如 `$project-doc-sync`）或由 `/prompts:fitp-workflow` 调度时使用；适用于 Rust 项目测试通过后，需要按当前代码更新公有接口的源码 `///` 文档、按模块生成或更新 `docs/data-struct-and-interface/<模块名>/` 下的 `public-interface.md`、`public-functions.md`、`private-functions.md`、`data-structures.md`，并校验文档覆盖率的场景。不因对话中出现相关关键词自动触发。
-- 不适用：非 Rust 项目；代码尚未经 `test-runner` 验证通过（回到 `test-runner`）；开发文档与流程图（由 `dev-doc-writer` 负责）；PR 提交（由 `pr-creator` 负责）；只需浏览 API 而不写文档。
+- 适用：仅在用户显式调用本 Skill（如 `$project-doc-sync`）或由 `/prompts:fitp-doc-sync` 调度时使用；适用于 Rust 项目需要按当前代码更新公有接口的源码 `///` 文档、按模块生成或更新 `docs/data-struct-and-interface/<模块名>/` 下的 `public-interface.md`、`public-functions.md`、`private-functions.md`、`data-structures.md`，并校验文档覆盖率的场景。不因对话中出现相关关键词自动触发。
+- 不适用：非 Rust 项目；开发文档与流程图（由 `dev-doc-writer` 负责）；PR 提交（由 `pr-creator` 负责）；只需浏览 API 而不写文档。
 
 ## 必要前提
 
-1. **待同步代码已通过测试**：`docs/dev-docs/<开发序号>/test-report/test-report.md` 存在且记录全部场景通过。不满足时中断，回到 `test-runner` 阶段（`NOT_VERIFIED`）。
-2. **待同步范围可确定**：crate 名、`Cargo.toml` 路径、源码根（默认 `src`）与 crate 根文件（默认 `src/lib.rs`）可判定，且与 `Cargo.toml` 一致。无法确定时中断，使用 `AskUserQuestion` 向人类确认后再执行（`PARAM_UNKNOWN`）。
-3. **工具链与依赖可用**：`rustup` 与 nightly 工具链、`rust-script`、Python 3.12+、`rustdoc-json-to-markdown` 或 `rustdoc-llms`、`bash` 均已安装且可执行。缺失时先自行安装补齐并重试原步骤；确实无法安装时中断该项，说明缺失项、安装命令与受影响的步骤（`RESOURCE_UNAVAILABLE`）。
-4. **目标目录可读写**：待同步源码文件与 `docs/data-struct-and-interface/` 可写，`target/rust-fn-doc/` 可创建。不可写时中断并提示人类检查目录与权限（`WRITE_FAILED`）。
-5. **开发序号已登记**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值，且与测试报告所在目录一致。登记文件缺失或不一致时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段，不自行编号或向人类另行确认序号（`CONTEXT_MISSING`）。
-6. **crate 可构建**：目标 crate 在其 `Cargo.toml` 下可编译（rustdoc JSON 生成依赖构建成功）。构建失败时中断本阶段并告知人类（`EXTRACT_FAILED`）。
-7. **当前分支为登记分支**：执行前用 `git branch --show-current` 检查当前分支是否为登记的「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
+1. **待同步范围可确定**：crate 名、`Cargo.toml` 路径、源码根（默认 `src`）与 crate 根文件（默认 `src/lib.rs`）可判定，且与 `Cargo.toml` 一致。无法确定时中断，使用 `AskUserQuestion` 向人类确认后再执行（`PARAM_UNKNOWN`）。
+2. **工具链与依赖可用**：`rustup` 与 nightly 工具链、`rust-script`、Python 3.12+、`rustdoc-json-to-markdown` 或 `rustdoc-llms`、`bash` 均已安装且可执行。缺失时先自行安装补齐并重试原步骤；确实无法安装时中断该项，说明缺失项、安装命令与受影响的步骤（`RESOURCE_UNAVAILABLE`）。
+3. **目标目录可读写**：待同步源码文件与 `docs/data-struct-and-interface/` 可写，`target/rust-fn-doc/` 可创建。不可写时中断并提示人类检查目录与权限（`WRITE_FAILED`）。
+4. **开发序号已登记**：`<开发序号>` 取自 `docs/dev-docs/<开发序号>/dev-context.md` 的登记值；独立调用时从 `docs/dev-docs/*/dev-context.md` 定位（唯一候选直接使用，多个候选用 `AskUserQuestion` 确认，无候选时中断并提示改用 `/prompts:fitp-workflow`）。登记文件缺失或不一致时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段，不自行编号或向人类另行确认序号（`CONTEXT_MISSING`）。
+5. **crate 可构建**：目标 crate 在其 `Cargo.toml` 下可编译（rustdoc JSON 生成依赖构建成功）。构建失败时中断本阶段并告知人类（`EXTRACT_FAILED`）。
+6. **当前分支为登记分支**：执行前用 `git branch --show-current` 检查当前分支是否为登记的「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
 
 ## 执行约束
 
@@ -42,7 +41,7 @@ metadata:
 | 源码 `///` | 公有接口的对外契约：职责、参数、返回值、错误、示例 | **只更新公有接口**；私有函数、数据结构的注释一律不新增、不修改 |
 | `docs/data-struct-and-interface/<模块名>/` 下的 4 个文件 | `public-interface.md`（公有接口）、`public-functions.md`（公有函数）、`private-functions.md`（私有函数）、`data-structures.md`（结构体、枚举、联合体、类型别名等）；每条记录标注定义位置 | 每次同步按当前代码整体生成 |
 
-- 必须：只同步经 `test-runner` 测试通过的代码；未验证的实现不回写项目文档。
+- 必须：以当前真实代码为准同步项目文档；本 Skill 为独立步骤，不要求 `test-report` 已通过或存在。
 - 必须：公有接口的函数签名、可见性、参数与返回值类型、doc 注释只以 rustdoc JSON 为准；AST 只用于补全 rustdoc 无法表达的事实（函数体结构、错误分支、调用关系、私有函数与数据结构）。
 - 必须：LLM 只做合成，只负责组织语言与排版，不产生事实；参数含义、错误码、返回值语义、示例行为必须能在 rustdoc JSON 或 AST 结果中找到依据。
 - 必须：`<模块名>` 取 Rust 模块路径去掉 crate 根后的层级：`crate::foo::bar` 写入 `docs/data-struct-and-interface/foo/bar/`，crate 根模块写入 `docs/data-struct-and-interface/crate/`；目录内固定 4 个文件。
@@ -54,7 +53,7 @@ metadata:
 - 必须：无法从 rustdoc JSON 或 AST 证实的内容一律登记到未确认字段清单，字段为：函数 | 字段 | 原因 | 需人类确认的内容 | 位置。典型来源包括参数含义缺失、返回值语义未说明、返回 `Result` 但无 `# Errors`、`# Examples` 缺失或无法验证、rustdoc JSON 与 AST 不一致、类型渲染失败（复杂泛型、`impl Trait` 等）。清单默认只在汇报中给出，不写入项目文档；人类要求留档时再写入指定位置。
 - 禁止：不臆造——不得推断或编造参数含义、错误码、返回值语义、示例运行结果；不得把「未确认」写成确定事实。
 - 禁止：修改代码逻辑、签名、可见性、测试，或修改开发文档与流程图。
-- 必须：只负责 I 阶段（同步项目文档与实际代码）；不更新 `docs/dev-docs/<开发序号>/dev-context.md`，不写开发文档、流程图与接口契约。
+- 必须：只同步项目文档与实际代码；不更新 `docs/dev-docs/<开发序号>/dev-context.md`，不写开发文档、流程图与接口契约。
 - 必须：开发规范（`docs/dev-standards/`）只读；开发序号、分支名、项目根目录与工作区一律取自 `docs/dev-docs/<开发序号>/dev-context.md`，只按登记值执行，执行前在项目根目录内按登记分支名自检并切换。
 - 禁止：创建 / 重命名 / 删除开发分支，禁止写入开发规范与开发上下文登记文件；当前分支不是登记分支时，只允许切换到登记分支，切换失败中断。
 - 必须：凡需要向人类提问或确认的环节（crate 与路径参数、未确认字段清单、失败处理去向等），一律使用 `AskUserQuestion`（或同类选项式接口）给出可选方案，禁止只以纯文本开放式提问；人类可通过「Other」补充选项之外的内容。唯一例外为流程启动时由入口输出的「请描述本次开发计划的需求」。
@@ -75,7 +74,7 @@ metadata:
 
 ### 1. 获取可信底座：rustdoc JSON
 
-先确认待同步的 crate、`Cargo.toml` 与测试报告，再生成 rustdoc JSON。
+先确认待同步的 crate 与 `Cargo.toml`，再生成 rustdoc JSON。
 
 - 运行 `bash scripts/extract_rustdoc_json.sh -p <crate名> --manifest-path <Cargo.toml路径> -o target/rust-fn-doc`；
 - 产物：`target/rust-fn-doc/<crate名>.json`（即 rustdoc JSON）；
@@ -212,7 +211,7 @@ bash evals/verify_doc_coverage.sh \
 ```text
 project_doc_sync(
   crate名: string,                 // 必填：待同步的 crate 名，须与 Cargo.toml 中的包名一致
-  开发序号: string,                // 必填：取自 docs/dev-docs/<开发序号>/dev-context.md 的登记值，用于确认测试已通过
+  开发序号: string,                // 必填：取自 docs/dev-docs/<开发序号>/dev-context.md 的登记值；独立调用时从 dev-context 定位
   manifest路径: string,            // 必填：Cargo.toml 路径，工作区多包时必须显式指定
   源码根: string,                  // 可选：默认 src
   crate根文件: string,             // 可选：默认 src/lib.rs
@@ -249,12 +248,11 @@ SkillError {
 
 | 失败场景 | 判定条件 | 处理动作 |
 | --- | --- | --- |
-| 待同步代码未通过测试 | `test-report/test-report.md` 缺失，或记录中存在失败 / 未执行场景 | 中断，不同步；回到 `test-runner` 阶段（`NOT_VERIFIED`） |
 | 待同步范围无法确定 | crate 名、`Cargo.toml` 路径、源码根或 crate 根文件无法判定，或与 `Cargo.toml` 不一致 | 中断；使用 `AskUserQuestion` 向人类确认后再执行（`PARAM_UNKNOWN`） |
 | 依赖缺失 | `rustup`、nightly、`rust-script`、Python 3.12+、`rustdoc-json-to-markdown` / `rustdoc-llms` 或 `bash` 不可用 | 先安装补齐并重试原步骤；安装失败时中断该项，保留原始报错并给出安装命令与受影响步骤（`RESOURCE_UNAVAILABLE`） |
 | rustdoc JSON 生成失败 | 脚本非零退出，且报错为编译错误或目标 crate 不可构建 | 中断本阶段并告知人类；不得改用 AST 签名冒充可信底座（`EXTRACT_FAILED`） |
 | rustdoc JSON 已过期 | 源码 doc 与 JSON 的 `docs` 不一致，或更换 nightly 工具链后未重新生成 | 停止合成；回到第 1 / 5 步重新生成 JSON 与 AST（`STALE_JSON`） |
-| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或登记的开发序号与测试报告所在目录不一致 | 中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`） |
+| 开发上下文登记文件缺失 | `docs/dev-docs/<开发序号>/dev-context.md` 不存在，或登记的开发序号与本次同步范围不一致 | 中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`） |
 | 当前分支不是登记分支 | `git branch --show-current` 与登记「分支名」不一致，且切换失败 | 中断并保留原始报错；提示人类检查分支状态后重试，禁止自行创建分支（`BRANCH_MISMATCH`） |
 | 事实来源冲突 | 骨架与 JSON 不一致，或 rustdoc JSON 与 AST 的签名 / doc 不一致 | 以 rustdoc JSON 为准并重新提取；无法消解时中断并登记未确认字段（`FACT_CONFLICT`） |
 | 存在无法证实的内容 | 事实包或模块文档出现「未确认」占位，或某字段无任何依据 | 登记到未确认字段清单；定稿前必须确认或删除该表述，不得把占位留在源码（`UNCONFIRMED_FACT`） |
@@ -277,7 +275,7 @@ crate根文件：src/lib.rs
 模块名：null
 ```
 
-关键步骤：确认 `docs/dev-docs/001/test-report/test-report.md` 全部场景通过 → 生成 `target/rust-fn-doc/orders.json` 并记录 `format_version` → 生成可读骨架 → 运行 `scripts/ast_inspect.rs` 得到 `ast.json` → 合并事实包，按 `assets/fn_doc.md` 定稿公有接口 `///` 且无未确认占位 → 重新生成 JSON 与 AST，产出 `docs/data-struct-and-interface/service/` 下 4 个文件（每条带定义位置）→ 校验脚本退出码 0 → 汇报。
+关键步骤：按登记信息确认开发序号与项目根 → 生成 `target/rust-fn-doc/orders.json` 并记录 `format_version` → 生成可读骨架 → 运行 `scripts/ast_inspect.rs` 得到 `ast.json` → 合并事实包，按 `assets/fn_doc.md` 定稿公有接口 `///` 且无未确认占位 → 重新生成 JSON 与 AST，产出 `docs/data-struct-and-interface/service/` 下 4 个文件（每条带定义位置）→ 校验脚本退出码 0 → 汇报。
 
 输出：
 

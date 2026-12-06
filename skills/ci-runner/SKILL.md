@@ -9,17 +9,17 @@ metadata:
 
 # ci-runner
 
-在项目文档同步（I）之后，用已登记分支创建或复用同一个草稿 PR 触发 CI，监控并判断 L / M；通过后把同一个 PR 交给 `pr-creator`，不通过时只修复 CI 侧问题或按 J 回流。本 Skill 位于 I 之后、N 之前，不改动业务代码、不合并 PR、不写本地 CI 报告；R2 修复若触及业务实现代码，须在重新等待 CI 前触发 `conformance-reviewer`（阶段 E2）审查。
+在测试执行（G / H）之后，用已登记分支创建或复用同一个草稿 PR 触发 CI，监控并判断 L / M；通过后把同一个 PR 交给 `pr-creator`，不通过时只修复 CI 侧问题或按 J 回流。本 Skill 位于测试执行之后、N 之前，不改动业务代码、不合并 PR、不写本地 CI 报告；R2 修复若触及业务实现代码，须在重新等待 CI 前触发 `conformance-reviewer`（阶段 E2）审查。
 
 ## 适用场景
 
-- 适用：仅在用户显式调用本 Skill（如 `$ci-runner`）或由 `/prompts:fitp-workflow` 调度时使用；适用于 I 阶段已完成、需要判断远端仓库类型、fork 时同步上游、以草稿 PR 触发 CI、监控结果并修复 CI 侧问题的场景。
-- 不适用：测试未通过或测试流程需重新设计（回到 `test-runner` / `test-planner`）；项目文档未同步（回到 `project-doc-sync`）；PR 标题正文补全与转为可评审（由 `pr-creator` 处理）；合并 PR、修改业务实现或设计。
+- 适用：仅在用户显式调用本 Skill（如 `$ci-runner`）或由 `/prompts:fitp-workflow` 调度时使用；适用于测试已通过、需要判断远端仓库类型、fork 时同步上游、以草稿 PR 触发 CI、监控结果并修复 CI 侧问题的场景。
+- 不适用：测试未通过或测试流程需重新设计（回到 `test-runner` / `test-planner`）；项目文档同步（独立步骤 `project-doc-sync`，不在主链路）；PR 标题正文补全与转为可评审（由 `pr-creator` 处理）；合并 PR、修改业务实现或设计。
 
 ## 必要前提
 
 1. **前置阶段已完成**：`docs/dev-docs/<开发序号>/test-report/test-report.md` 存在且记录全部场景通过，`docs/dev-docs/<开发序号>/` 下存在 A 需求文档 `<title>-requirement.md` 与开发文档；不满足时中断并回到对应上游阶段（`INPUT_INVALID`）。
-2. **开发信息已登记**：分支名、项目根目录与开发序号取自 `docs/dev-docs/<开发序号>/dev-context.md`；登记文件缺失或不一致时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`）。
+2. **开发信息已登记**：分支名、项目根目录与开发序号取自 `docs/dev-docs/<开发序号>/dev-context.md`，独立调用时从 `docs/dev-docs/*/dev-context.md` 定位开发序号（唯一候选直接使用，多个候选用 `AskUserQuestion` 确认，无候选时中断并提示改用 `/prompts:fitp-workflow`）；登记文件缺失或不一致时中断；由用户显式调用 `$spec-manager` 补齐登记信息后重新执行本阶段（`CONTEXT_MISSING`）。
 3. **当前分支为登记分支**：执行前用 `git branch --show-current` 检查当前分支是否为登记「分支名」；不是时切换到该分支，切换失败则中断并报告（`BRANCH_MISMATCH`）。
 4. **工作区干净**：`git status` 显示无未提交改动；存在时中断，用 `AskUserQuestion` 向用户确认处理方式，不强行切换或丢弃改动（`WORKSPACE_DIRTY`）。
 5. **git 与 gh 可用**：`git status` 与 `gh auth status` 均能成功执行；不满足时中断并保留原始报错（`GIT_UNAVAILABLE`）。
@@ -31,7 +31,7 @@ metadata:
 - 必须：PR 先以草稿形式创建（或复用同一个草稿 PR）以触发 CI，所有 CI 检查实际通过后，才可把 PR 交给 `pr-creator`。
 - 必须：奥卡姆剃刀——只修改 CI 报错明确指出的 CI / 依赖 / 流水线配置，不做报错之外的改动、重构或「顺手改进」。
 - 必须：R2 只允许修改 CI 配置、流水线脚本与依赖配置文件；禁止修改业务代码、测试代码、开发文档与设计。
-- 必须：R2 修复后若出现业务实现代码改动（正常 R2 不应发生），在重新等待 CI 前调用 `conformance-reviewer`（触发来源 `ci-runner`）审查；审查不通过时，由本 Skill 接收其「结论 + 建议去向」，按用户选择输出 `-reStage=implement` 或 `-reStage=dev-doc`（提示语「请在本对话直接输入下方命令」），不得绕过审查继续 CI。
+- 必须：R2 修复后若出现业务实现代码改动（正常 R2 不应发生），在重新等待 CI 前调用 `conformance-reviewer`（触发来源 `ci-runner`）审查；审查不通过时，由本 Skill 接收其「结论 + 建议去向」，按用户选择输出 `-reStage=implement` 或 `-reStage=dev-doc`（提示语「如有其他补充，可在对话框继续说明；如无其他补充，则复制此命令并在对话框输入以执行下一阶段」），不得绕过审查继续 CI。
 - 必须：若 CI 失败由业务实现缺陷、测试 / 用例缺陷或设计缺陷导致，本 Skill 不修改任何代码，只输出失败分类、回流目标与对应回流命令，交由 `test-runner` / `test-planner` / `dev-doc-writer` 处理。
 - 必须：不写本地 CI 报告或测试报告；CI 结果只从 `gh pr checks` / `gh run view` 的实际输出取得，禁止虚构或复用旧结果。
 - 必须：fork 仓库先同步上游 `main` 再触发 CI；同步失败或产生冲突时暂停并报告，不擅自解决。
@@ -97,7 +97,7 @@ K / F / C 三种情形由本 Skill 按「失败回流」模板输出对应 `-reS
 
 R2 修复时遵守「只修改 CI 配置、流水线脚本与依赖配置文件」；修复必然触及业务代码时，立即停止并改按业务实现缺陷回流，不得修改业务代码。
 
-R2 修复后重新等待 CI；修复后若存在业务实现代码改动，先调用 `conformance-reviewer` 审查，取得通过结论后再回到第 4 步；审查不通过时由本 Skill 按用户选择输出 `-reStage=implement` / `-reStage=dev-doc`（提示语「请在本对话直接输入下方命令」），选择「暂不处理」时不输出命令。全部通过后进入第 6 步。业务实现缺陷、测试 / 用例缺陷与设计缺陷三种情形直接结束本阶段并汇报回流目标与命令，不进入第 6 步。
+R2 修复后重新等待 CI；修复后若存在业务实现代码改动，先调用 `conformance-reviewer` 审查，取得通过结论后再回到第 4 步；审查不通过时由本 Skill 按用户选择输出 `-reStage=implement` / `-reStage=dev-doc`（提示语「如有其他补充，可在对话框继续说明；如无其他补充，则复制此命令并在对话框输入以执行下一阶段」），选择「暂不处理」时不输出命令。全部通过后进入第 6 步。业务实现缺陷、测试 / 用例缺陷与设计缺陷三种情形直接结束本阶段并汇报回流目标与命令，不进入第 6 步。
 
 ### 6. 校验并结束
 

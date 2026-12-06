@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
-EXPECTED_COMMAND_COUNT = 2
+EXPECTED_COMMAND_COUNT = 12
 
 
 def parse_args() -> argparse.Namespace:
@@ -55,7 +55,7 @@ def main() -> int:
     if len(command_files) != EXPECTED_COMMAND_COUNT:
         print(
             f"commands/ 下命令数为 {len(command_files)}，期望 {EXPECTED_COMMAND_COUNT}"
-            "（fitp-workflow、fitp-issueWriter）；请检查命令文件后重试。",
+            "（fitp-workflow、fitp-issueWriter 与 10 个阶段独立命令）；请检查命令文件后重试。",
             file=sys.stderr,
         )
         return 1
