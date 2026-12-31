@@ -25,7 +25,6 @@ python --version
 git --version
 gh --version
 gh auth status
-rust-script --version
 ```
 
 | 依赖 | 用途 | 必需性 | 检查通过标准 |
@@ -34,13 +33,11 @@ rust-script --version
 | Python 3.9+ | `hooks/` 下 Hook 脚本与各 Skill 的 `evals/` 脚本 | 必需 | 版本号 ≥ 3.9 |
 | git | 分支、提交与 PR 流程 | 必需 | 正常输出版本 |
 | GitHub CLI（`gh`），已登录 | `requirement-confirmer`（创建 Issue 时）/ `issue-writer` / `ci-runner` / `pr-creator` 阶段 | 后续阶段必需 | `gh auth status` 显示已登录账号 |
-| Rust 工具链（`rust-script`） | 生成 rustdoc JSON 与 AST | 仅 `project-doc-sync` 阶段 | 正常输出版本 |
 
 判定规则：
 
 - 任一必需依赖缺失或版本不满足：停止安装，向用户说明缺什么、如何安装，不要继续后续步骤。
 - `gh` 未安装或未登录：继续安装，但明确告知用户在执行 `requirement-confirmer`（创建 Issue）、`issue-writer`、`ci-runner` 与 `pr-creator` 阶段前必须完成 `gh auth login`。`gh auth login` 属 **［用户操作］**。
-- `rust-script` 缺失：继续安装，仅提示 `project-doc-sync` 阶段需要。
 
 ## 步骤 2：确认安装来源 ［先询问用户］
 
@@ -96,7 +93,7 @@ python scripts/install_codex.py
 
 脚本行为：
 
-- `commands/` → `~/.codex/prompts/`，Codex 以 `/prompts:xxx` 暴露入口；`xxx` 为去掉 `.md` 的文件名。插件提供 `fitp-workflow`、`fitp-issueWriter` 与 10 个阶段独立命令（`fitp-requirement`、`fitp-dev-doc`、`fitp-task`、`fitp-implement`、`fitp-review`、`fitp-test-plan`、`fitp-test-run`、`fitp-doc-sync`、`fitp-ci`、`fitp-pr`），共 12 条。
+- `commands/` → `~/.codex/prompts/`，Codex 以 `/prompts:xxx` 暴露入口；`xxx` 为去掉 `.md` 的文件名。插件提供 `fitp-workflow`、`fitp-issueWriter` 与 9 个阶段独立命令（`fitp-requirement`、`fitp-dev-doc`、`fitp-task`、`fitp-implement`、`fitp-review`、`fitp-test-plan`、`fitp-test-run`、`fitp-ci`、`fitp-pr`），共 11 条。
 - 不再复制 `agents/`，不注册 `[agents.*]`，也不写入 `features.multi_agent`。
 - 常用参数：`--dry-run` 只打印计划；`--prompts-dir` 覆盖默认目录。
 - 脚本可重复执行：prompts 文件会覆盖更新。
@@ -110,7 +107,7 @@ python scripts/install_codex.py
 Get-ChildItem "$HOME\.codex\prompts\fitp-*.md" | Select-Object -ExpandProperty Name
 ```
 
-期望：命令数为 `12`，且包含 `fitp-workflow.md`、`fitp-issueWriter.md` 与 10 个阶段独立命令（安装脚本也会校验该数量）。不符时报告脚本输出与实际文件状态，不要静默重试。
+期望：命令数为 `11`，且包含 `fitp-workflow.md`、`fitp-issueWriter.md` 与 9 个阶段独立命令（安装脚本也会校验该数量）。不符时报告脚本输出与实际文件状态，不要静默重试。
 
 ## 步骤 5：重启并加载插件 ［用户操作］
 
@@ -145,9 +142,9 @@ Get-ChildItem "$HOME\.codex\prompts\fitp-*.md" | Select-Object -ExpandProperty N
 
 | 组件 | Codex 是否加载 | 使用方式 |
 | --- | --- | --- |
-| `skills/`（10 个主链路阶段 Skill + 1 个独立步骤 Skill + 1 个管理角色） | 是 | `$requirement-confirmer`、`$issue-writer`、`$dev-doc-writer`、`$task-planner`、`$implementer`、`$conformance-reviewer`、`$test-planner`、`$test-runner`、`$ci-runner`、`$pr-creator`；`$project-doc-sync` 为独立步骤；`$spec-manager` 为管理角色 |
+| `skills/`（10 个主链路阶段 Skill + 1 个管理角色） | 是 | `$requirement-confirmer`、`$issue-writer`、`$dev-doc-writer`、`$task-planner`、`$implementer`、`$conformance-reviewer`、`$test-planner`、`$test-runner`、`$ci-runner`、`$pr-creator`；`$spec-manager` 为管理角色 |
 | `hooks/hooks.json`（4 个生命周期 Hook） | 是 | 经 `/hooks` 信任后，仅在流程显式启动后生效 |
-| `commands/`（12 个命令） | 安装时复制到 `~/.codex/prompts/` | 复制后以 `/prompts:xxx` 调用：`/prompts:fitp-workflow`（全流程 / 阶段续跑）、`/prompts:fitp-issueWriter`（按 `-devId` 创建 Issue）与 10 个阶段独立命令 |
+| `commands/`（11 个命令） | 安装时复制到 `~/.codex/prompts/` | 复制后以 `/prompts:xxx` 调用：`/prompts:fitp-workflow`（全流程 / 阶段续跑）、`/prompts:fitp-issueWriter`（按 `-devId` 创建 Issue）与 9 个阶段独立命令 |
 
 走完整流程时，输入 `/prompts:fitp-workflow` 启动；启动检查后会先确认开发序号并创建序号目录，再提示描述需求。已有 Issue 时用 `/prompts:fitp-workflow <Issue链接>` 跳过需求询问，但仍先确认开发序号。每个阶段结束后复制提示中的命令在对话框继续：
 
@@ -155,7 +152,7 @@ Get-ChildItem "$HOME\.codex\prompts\fitp-*.md" | Select-Object -ExpandProperty N
 /prompts:fitp-workflow -devId=<开发序号> -stage=<下一阶段>
 ```
 
-测试、CI 或代码符合性审查不通过时按回流目标使用 `-reStage=<implement|dev-doc|test-plan|test-run>` 回流。也可直接执行阶段独立命令（如 `/prompts:fitp-implement`），命令不带开发序号参数，由 Skill 从 `dev-context` 定位；`project-doc-sync` 不在主链路中，需要时单独执行 `/prompts:fitp-doc-sync`。也可让 Codex 依次显式调用
+测试、CI 或代码符合性审查不通过时按回流目标使用 `-reStage=<implement|dev-doc|test-plan|test-run>` 回流。也可直接执行阶段独立命令（如 `/prompts:fitp-implement`），命令不带开发序号参数，由 Skill 从 `dev-context` 定位。也可让 Codex 依次显式调用
 `$requirement-confirmer` → `$issue-writer` → `$dev-doc-writer` → `$task-planner` → `$implementer`
 → `$conformance-reviewer` → `$test-planner` → `$test-runner` → `$ci-runner` → `$pr-creator`（单独调用不激活 Hook），在各 Skill 定义的人工门禁处
 停下来询问用户。开发规范检查、开发序号预分配与开发信息分配由 `spec-manager` 管理角色承担，不占阶段序号。
@@ -170,9 +167,6 @@ Hook 仅在流程显式启动后生效：`.git/from-issue-to-pr/workflow-active`
 | `PreToolUse` | `Bash` | 仅拦截强制推送、`reset --hard`、`clean -f`、强删分支、`gh pr merge --admin` 等不可逆命令；不再依赖授权锁，也不再拦截管理产物写入 | 是（deny） |
 | `PostToolUse` | `apply_patch` | 解析补丁中的 `*** Add File:` / `*** Update File:` / `*** Delete File:` 路径，对 `docs/dev-docs/<序号>/` 下的产物运行对应 Skill 的 `evals/` 校验 | 否（回传校验结果） |
 | `Stop` | — | 最近一个开发序号目录缺产物时返回一次继续执行，让模型补齐或向用户说明 | 一次继续 |
-
-`project-doc-sync` 的校验需要 rustdoc JSON 参数，无法从补丁路径推断，故不自动触发；
-到该阶段时按 Skill 说明手工运行。
 
 ## 已知限制
 

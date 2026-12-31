@@ -14,7 +14,7 @@ metadata:
 ## 适用场景
 
 - 适用：仅在用户显式调用本 Skill（如 `$ci-runner`）或由 `/prompts:fitp-workflow` 调度时使用；适用于测试已通过、需要判断远端仓库类型、fork 时同步上游、以草稿 PR 触发 CI、监控结果并修复 CI 侧问题的场景。
-- 不适用：测试未通过或测试流程需重新设计（回到 `test-runner` / `test-planner`）；项目文档同步（独立步骤 `project-doc-sync`，不在主链路）；PR 标题正文补全与转为可评审（由 `pr-creator` 处理）；合并 PR、修改业务实现或设计。
+- 不适用：测试未通过或测试流程需重新设计（回到 `test-runner` / `test-planner`）；PR 标题正文补全与转为可评审（由 `pr-creator` 处理）；合并 PR、修改业务实现或设计。
 
 ## 必要前提
 
@@ -33,6 +33,7 @@ metadata:
 - 必须：R2 只允许修改 CI 配置、流水线脚本与依赖配置文件；禁止修改业务代码、测试代码、开发文档与设计。
 - 必须：R2 修复后若出现业务实现代码改动（正常 R2 不应发生），在重新等待 CI 前调用 `conformance-reviewer`（触发来源 `ci-runner`）审查；审查不通过时，由本 Skill 接收其「结论 + 建议去向」，按用户选择输出 `-reStage=implement` 或 `-reStage=dev-doc`（提示语「如有其他补充，可在对话框继续说明；如无其他补充，则复制此命令并在对话框输入以执行下一阶段」），不得绕过审查继续 CI。
 - 必须：若 CI 失败由业务实现缺陷、测试 / 用例缺陷或设计缺陷导致，本 Skill 不修改任何代码，只输出失败分类、回流目标与对应回流命令，交由 `test-runner` / `test-planner` / `dev-doc-writer` 处理。
+- 必须：判断 R2 与本地复现构建 / 静态检查问题时，按项目实际语言使用对应命令（见第 5 步的命令清单），不混用其他语言的工具链。
 - 必须：不写本地 CI 报告或测试报告；CI 结果只从 `gh pr checks` / `gh run view` 的实际输出取得，禁止虚构或复用旧结果。
 - 必须：fork 仓库先同步上游 `main` 再触发 CI；同步失败或产生冲突时暂停并报告，不擅自解决。
 - 必须：凡需要向用户提问或确认的环节（仓库类型、未提交改动处理、合并冲突、失败处理去向），一律使用 `AskUserQuestion`（或同类选项式接口）给出可选方案，禁止只以纯文本开放式提问；用户可通过「Other」补充选项之外的内容。唯一例外为流程启动时由入口输出的「请描述本次开发计划的需求」。
@@ -94,6 +95,15 @@ metadata:
 | 设计缺陷（C） | 按已批准的状态流转图实现仍无法完成需求 | 不修改代码；输出回流目标 `dev-doc-writer`，本阶段结束输出 `-reStage=dev-doc`（`C`） |
 
 K / F / C 三种情形由本 Skill 按「失败回流」模板输出对应 `-reStage` 命令；R2 就地修复不输出回流命令。
+
+按项目实际语言执行构建与静态检查，用于复现 R2 报错并验证修复（不执行测试命令）：
+
+| 语言 | 构建 | 静态检查 |
+| --- | --- | --- |
+| Rust | `cargo build` / `cargo check` | `cargo clippy` / `cargo fmt --check` |
+| Java | `mvn -q compile` / `gradle compileJava` | 项目已配置的 `checkstyle` / `spotbugs` 任务 |
+| Python | 项目声明的构建 / 安装步骤（如 `pip install -e .`） | `ruff check` / `mypy` |
+| C++ | `cmake -B build` + `cmake --build build` | `clang-tidy` |
 
 R2 修复时遵守「只修改 CI 配置、流水线脚本与依赖配置文件」；修复必然触及业务代码时，立即停止并改按业务实现缺陷回流，不得修改业务代码。
 

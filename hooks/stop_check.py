@@ -28,7 +28,7 @@ _PROJECT_CHECKS: tuple[tuple[str, tuple[Path, ...]], ...] = (
     (
         "管理入口：开发规范",
         (
-            Path("docs") / "dev-standards" / "rust-coding-standards.md",
+            Path("docs") / "dev-standards" / "coding-standards.md",
             Path("docs") / "dev-standards" / "project-architecture-standards.md",
         ),
     ),

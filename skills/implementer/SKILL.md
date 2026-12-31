@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: 编码实现阶段：读取开发文档、流程图与任务清单，按执行顺序逐项实现代码改动，逐任务生成任务报告并提交 commit（阶段结束校验通过后统一 push 一次）；只允许编译与静态检查，禁止运行测试；函数编写遵循函数设计规则，Rust 项目额外遵循 Rust 全局约束，关键 Rust 任务按 references/rust-logging.md 使用 tracing 记录日志；严格遵循清单范围，不做清单之外的重构。仅在用户显式调用本 Skill（如 `$implementer`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发；典型输入为 docs/dev-docs/<开发序号>/ 下的 `<title>-dev-doc.md`、`<title>-flowchart.md` 与 task-list/。
+description: 编码实现阶段：读取开发文档、流程图与任务清单，按执行顺序逐项实现代码改动，逐任务生成任务报告并提交 commit（阶段结束校验通过后统一 push 一次）；只允许编译与静态检查，禁止运行测试；函数编写遵循函数设计规则，Rust 项目额外遵循 Rust 全局约束，关键任务按项目实际语言对应的日志规范（references/java-logging.md、python-logging.md、rust-logging.md、cpp-logging.md）记录日志；严格遵循清单范围，不做清单之外的重构。仅在用户显式调用本 Skill（如 `$implementer`）或由 `/prompts:fitp-workflow` 调度时使用，不得因对话中出现相关关键词自动触发；典型输入为 docs/dev-docs/<开发序号>/ 下的 `<title>-dev-doc.md`、`<title>-flowchart.md` 与 task-list/。
 compatibility: python3.12+
 metadata:
   author: XK_XK
@@ -29,13 +29,13 @@ metadata:
 - 必须：执行顺序取自 `execution-order.md`，按其给出的顺序逐步推进，不自行改序。
 - 必须：只改任务声明的工作区——工作区以其在登记文件中的类型为准，类型为「读写」的可新增或修改，类型为「只读」的只读不改。
 - 必须：任务达到其「验收标准」后才标记完成；每完成一项任务即生成任务报告并提交 commit，逐任务阶段不 push；全部任务完成且校验通过后统一 push 一次。
-- 必须：允许执行编译与静态检查命令（如 `cargo check`、`cargo build`、`cargo clippy`、`cargo fmt`）；禁止执行 `cargo test`、`cargo run` 或任何运行测试代码的命令，测试执行属于 `test-runner` 阶段。
+- 必须：允许执行编译与静态检查命令（如 Rust 的 `cargo check`、`cargo build`、`cargo clippy`、`cargo fmt`，Java 的 `mvn -q compile` / `gradle compileJava`，Python 的 `ruff check` / `mypy`，C++ 的 `cmake --build` / `clang-tidy`）；禁止执行 `cargo test`、`cargo run`、`mvn test`、`pytest`、`ctest` 或任何运行测试代码的命令，测试执行属于 `test-runner` 阶段。
 - 必须：任务报告固定写入 `docs/dev-docs/<开发序号>/task-report/`，除代码产物与任务报告外不新增其他文件或目录。
 - 禁止：在 `main` 分支上 commit 或 push；本阶段全部改动提交在登记文件指定的分支上。
 - 必须：开发规范（`docs/dev-standards/`）只读；开发序号、分支名、项目根目录与工作区一律取自 `docs/dev-docs/<开发序号>/dev-context.md`，只按登记值执行，执行前在项目根目录内按登记分支名自检并切换。
 - 禁止：创建 / 重命名 / 删除开发分支，禁止写入开发规范与开发上下文登记文件；当前分支不是登记分支时，只允许切换到登记分支，切换失败中断；登记值不可用时中断；由用户显式调用 `$spec-manager` 补齐或修正登记信息后重新执行本阶段。
 - 必须：凡需要向人类提问或确认的环节（信息缺失、失败处理去向等），一律使用 `AskUserQuestion`（或同类选项式接口）给出可选方案，禁止只以纯文本开放式提问；人类可通过「Other」补充选项之外的内容。唯一例外为流程启动时由入口输出的「请描述本次开发计划的需求」。
-- 必须：开发语言为 Rust 且任务属于关键任务（生命周期 / 初始化、业务状态、外部交互、异常处理）时，按 `references/rust-logging.md` 使用 `tracing` 记录日志，覆盖上述场景、脱敏敏感信息，并让错误日志包含错误链与上下文；非关键任务不强制。
+- 必须：关键任务（生命周期 / 初始化、业务状态、外部交互、异常处理）按项目实际语言的日志规范记录日志：Java 用 SLF4J（底层 Logback）、Python 默认 `logging`（结构化用 `structlog` 并桥接 stdlib）、Rust 默认 `log` + `env_logger`（异步 / 结构化用 `tracing`）、C++ 用 `spdlog` 且统一从项目封装的 logger 入口取 logger；四语言都须覆盖上述场景、脱敏敏感信息，并让错误日志包含错误链与上下文；非关键任务不强制。
 - 必须：任务报告「检查结果」中记录日志检查结论（关键任务是否已按规范记录、敏感信息是否脱敏）；关键任务未记录日志或存在敏感信息泄漏时，不得标记该任务完成。
 - 禁止：开发文档、流程图或任务清单缺失时自行脑补，必须回到对应上游阶段补齐。
 - 禁止：未达到「验收标准」的任务标记完成；任务报告缺失或未覆盖「修改的信息」「修改的文件与文件内位置」「检查结果」三项的，同样不得标记完成。
@@ -49,7 +49,10 @@ metadata:
 - `references/call-relationship-rules.md`（同模块 / 跨模块的方法调用方式与依赖注入约束）：**仅在编写方法间的调用时**读取；
 - `references/resource-lifecycle-rules.md`（对象销毁时独占资源的释放责任、释放顺序与借用 / 共享引用处理）：**仅在编写对象销毁、资源获取或释放相关代码时**读取；
 - `references/rust-global-constraints.md`（Rust 全局约束）：**仅在编写 Rust 代码时**读取；
-- `references/rust-logging.md`（关键 Rust 任务的 tracing 日志规范：覆盖范围、错误链、敏感信息脱敏与检查清单）：**仅在实现关键 Rust 任务、需要编写日志时**读取；
+- `references/java-logging.md`（Java 日志规范：SLF4J 写业务代码、Logback 作实现、参数化日志、异常与脱敏要求）：**仅在编写 Java 关键任务日志时**读取；
+- `references/python-logging.md`（Python 日志规范：默认 logging、结构化用 structlog 并桥接 stdlib、惰性格式化、异常与脱敏要求）：**仅在编写 Python 关键任务日志时**读取；
+- `references/rust-logging.md`（Rust 日志规范：默认 log + env_logger、异步 / 结构化用 tracing、错误链与脱敏）：**仅在编写 Rust 关键任务日志时**读取；
+- `references/cpp-logging.md`（C++ 日志规范：默认 spdlog、统一 logger 入口、fmt 占位符、异常与脱敏要求）：**仅在编写 C++ 关键任务日志时**读取；
 - `references/GitHub-CLI.md`（gh 命令参考）与 `references/GitHub-submit.md`（Conventional Commits 提交规范与 Git 安全约束）：**仅在执行 git 或 gh 命令时**读取。
 
 ## 工作流程
@@ -93,13 +96,13 @@ metadata:
 
 **参考文件**：本 Skill 附带 `references/rust-global-constraints.md`。此处仅**显式声明其存在**；**仅在编写 Rust 代码时才读取该文件内容**，其余阶段不展开其正文。
 
-其他语言暂不提供额外约束文件，沿用第 3 步的函数设计规则。
+其他语言暂不提供额外全局约束文件，沿用第 3 步的函数设计规则。
 
-### 5. Rust 关键任务的日志
+### 5. 关键任务的日志
 
-Rust 项目中的关键任务（生命周期 / 初始化、业务状态、外部交互、异常处理）须按日志规范使用 `tracing` 记录日志：覆盖上述场景、脱敏敏感信息，错误日志包含错误链与上下文；非关键任务不强制。
+关键任务（生命周期 / 初始化、业务状态、外部交互、异常处理）须按项目实际语言的日志规范记录日志：覆盖上述场景、脱敏敏感信息，错误日志包含错误链与上下文；非关键任务不强制。选型固定为：Java 业务代码只写 SLF4J、Logback 作实现；Python 默认 `logging`、结构化用 `structlog` 并桥接 stdlib；Rust 默认 `log` + `env_logger`、异步 / 结构化用 `tracing`；C++ 默认 `spdlog` 并统一从项目封装的 logger 入口取 logger。
 
-**参考文件**：本 Skill 附带 `references/rust-logging.md`（关键 Rust 任务的 tracing 日志规范）。此处仅**显式声明其存在**；**仅在实现关键 Rust 任务、需要编写日志时才读取该文件内容**，其余阶段不展开其正文。
+**参考文件**：本 Skill 附带 `references/java-logging.md`、`references/python-logging.md`、`references/rust-logging.md` 与 `references/cpp-logging.md`（四语言日志规范）。此处仅**显式声明其存在**；**仅在实现关键任务、需要编写日志时按项目实际语言读取对应一份**，其余阶段不展开其正文。
 
 ### 6. 校验
 
@@ -107,7 +110,7 @@ Rust 项目中的关键任务（生命周期 / 初始化、业务状态、外部
 
 - `task-list/` 下每个任务文件在 `task-report/` 下都有同名任务报告，且报告非空，覆盖「修改的信息」「修改的文件与文件内位置」「检查结果」三项；
 - 每个任务均已对照其「验收标准」通过，且改动只落在任务声明的读写工作区与 `task-report/`；
-- 关键 Rust 任务均已按 `references/rust-logging.md` 记录日志并在任务报告中登记检查结论，无敏感信息泄漏；
+- 关键任务均已按项目实际语言对应的日志规范记录日志并在任务报告中登记检查结论，无敏感信息泄漏；
 - 每个任务都有对应 commit。
 
 其余校验项通过后，执行且只执行一次 push 到登记分支，并复核「push 记录存在且仅有一次」；该复核属于本阶段校验项。
@@ -126,7 +129,7 @@ python evals/verify_artifacts.py docs/dev-docs/<开发序号>
 implementer(
   开发序号: string,          // 必填：取自 docs/dev-docs/<开发序号>/dev-context.md 的登记值
   任务分支: string,          // 必填：取自同一登记文件的「分支名」，本阶段全部改动提交于此
-  关键任务: string[] | null, // 可选：需要按日志规范记录 tracing 的任务编号；缺省按任务内容判断
+  关键任务: string[] | null, // 可选：需要按日志规范记录日志的任务编号；缺省按任务内容判断
 ) -> SkillResult
 
 SkillResult {
@@ -162,7 +165,7 @@ SkillError {
 | 验收标准未通过          | 任务「验收标准」中任一项核对不通过                                               | 不得标记该任务完成；修正实现后重新验收（`ACCEPTANCE_FAILED`）                                        |
 | commit 或 push 失败 | git / gh 命令非零退出，或提交钩子失败                                         | 中断并保留原始报错；修复问题后新建 commit，禁止 `--amend`、`--no-verify`；阶段结束统一 push 失败时同样不得跳过（`GIT_FAILED`） |
 | 改动涉及 Git 系文件 | 任务或实现需要写入 `.git/`、`.gitignore`、`.gitattributes`、`.gitmodules` 等 Git 系文件 | 中断该任务并还原对 Git 系文件的改动；向人类说明原因，由人类决定后续处理（`GIT_FILE_PROTECTED`） |
-| 关键任务日志缺失或含敏感信息 | 关键 Rust 任务未按 `references/rust-logging.md` 记录日志，或日志包含未脱敏的敏感信息 | 不得标记该任务完成；补齐日志或脱敏后重新验收（`LOGGING_INCOMPLETE`） |
+| 关键任务日志缺失或含敏感信息 | 关键任务未按项目实际语言对应的日志规范记录日志，或日志包含未脱敏的敏感信息 | 不得标记该任务完成；补齐日志或脱敏后重新验收（`LOGGING_INCOMPLETE`） |
 | 产物校验未通过 | 「6. 校验」中任一项不满足，或 `verify_artifacts.py` 以退出码 1 结束 | 本阶段不得收尾；按校验结果回到第 2 步修正后重新校验（`VALIDATION_FAILED`） |
 
 ## 示例

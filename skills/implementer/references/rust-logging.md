@@ -1,31 +1,27 @@
-# Rust 关键任务日志规范
+# Rust 日志规范
 
-本文件仅在实现 Rust 关键任务、需要编写 `tracing` 日志时读取。非关键任务不强制引入日志。
+本文件仅在实现 Rust 关键任务、需要编写日志时读取。非关键任务不强制引入日志。
 
-## 适用范围
+## 选型
 
-关键任务指满足下列任一条件的任务：
+- **默认**：`log` 门面 + `env_logger` 实现（`log` 提供宏，`env_logger` 在进程入口初始化）。
+- **改用 `tracing`**：满足下列任一条件时使用 `tracing`——异步运行时（如 tokio 任务、跨 `await` 的调用链追踪）、需要结构化字段与 span、需要采样或多订阅者输出。
+- 同一 crate 内只保留一种日志门面，禁止 `log` 与 `tracing` 在同一模块混用；既有 `log` 调用需与 `tracing` 共存时，启用 `tracing-log` 兼容层。
 
-- 生命周期与初始化：进程 / 服务启动、关闭、配置加载、连接建立与重连；
-- 业务状态：核心状态迁移、关键业务动作的成功与失败；
-- 外部交互：数据库、缓存、消息队列、HTTP / RPC 调用等跨进程交互；
-- 异常处理：错误返回、重试、降级、超时与中断。
+## 使用方式
 
-普通纯计算、简单 getter / setter 与一次性脚本不属于关键任务，不强制加日志。
-
-## 使用 tracing
-
-- 统一使用 `tracing` 宏：`trace!`、`debug!`、`info!`、`warn!`、`error!`，不使用 `println!`、`eprintln!` 或 `log` crate 记录关键日志。
+- 统一使用日志宏：`trace!`、`debug!`、`info!`、`warn!`、`error!`；禁止用 `println!`、`eprintln!` 记录日志。
+- `env_logger` 只在进程入口初始化一次（`env_logger::init()`），模块内禁止各自初始化。
 - 优先使用结构化字段，而非拼接字符串：
 
 ```rust
-use tracing::{error, info, warn};
+use log::{error, info, warn};
 
-info!(order_id = %order.id, amount = order.amount, "order created");
-warn!(retry = attempt, endpoint = %url, "external call retry");
+info!("order created, id={}, amount={}", order.id, order.amount);
+warn!("external call retry, attempt={}, endpoint={}", attempt, url);
 ```
 
-- 跨函数追踪一个逻辑流程时，优先使用 `#[tracing::instrument]` 创建 span；日志量大或含敏感字段时用 `skip` 排除：
+- 使用 `tracing` 时跨函数追踪一个逻辑流程，优先用 `#[tracing::instrument]` 创建 span；日志量大或含敏感字段时用 `skip` 排除：
 
 ```rust
 #[tracing::instrument(skip(request, store), fields(order_id = %request.order_id))]
@@ -43,10 +39,10 @@ async fn create_order(request: CreateOrderRequest, store: &Store) -> Result<Orde
 
 ## 错误日志
 
-- 使用 `error!` 记录错误时，必须同时带错误链与上下文，禁止只打印一句「failed」：
+- 记录错误时必须同时带错误链与上下文，禁止只打印一句「failed」：
 
 ```rust
-error!(order_id = %order_id, error = ?err, "failed to persist order");
+error!("failed to persist order, order_id={}, error={}", order_id, err);
 ```
 
 - 错误链应保留原始错误（`?`、`source()`、`thiserror` 的 `#[from]`），不得在日志中把错误压平成字符串后丢失来源；
@@ -68,7 +64,8 @@ error!(order_id = %order_id, error = ?err, "failed to persist order");
 ## 检查清单
 
 - [ ] 关键任务覆盖生命周期 / 初始化、业务状态、外部交互、异常处理四类场景；
-- [ ] 统一使用 `tracing` 宏，未使用 `println!` / `eprintln!` 记录关键日志；
+- [ ] 默认使用 `log` + `env_logger`，仅在异步或结构化日志场景使用 `tracing`，未在同一模块混用两种门面；
+- [ ] 未使用 `println!` / `eprintln!` 记录日志；
 - [ ] 错误日志包含错误链与上下文；
 - [ ] 敏感信息已脱敏或跳过；
 - [ ] 日志级别与场景匹配，未在热路径输出过量日志。

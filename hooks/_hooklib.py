@@ -12,7 +12,6 @@ import time
 from pathlib import Path
 
 DEV_DOCS_REL = Path("docs") / "dev-docs"
-DEV_CONTEXT_FILE = "dev-context.md"
 WORKFLOW_STATE_REL = Path(".git") / "from-issue-to-pr" / "workflow-active"
 WORKFLOW_STATE_TTL_SECONDS = 24 * 60 * 60
 

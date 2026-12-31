@@ -1,7 +1,7 @@
 ---
 name: spec-manager
-description: 开发流程的管理角色（不占阶段序号）：启动检查时生成 / 更新 Rust 编码规范与项目目录架构规范，规范变更写入迁移信息；流程启动时预分配（reserve）确认开发序号并创建 docs/dev-docs/<开发序号>/ 目录骨架；requirement-confirmer 确认 A 需求文档后调用一次开发信息分配（allocate），一次性分配开发分支与本次开发项目目录工作区（名称 / 类型（只读 | 读写）/ 目录，至少一条读写）并写入统一开发上下文登记文件。仅在用户显式调用本 Skill（如 `$spec-manager`）、由 `/prompts:fitp-workflow` 调度或由 requirement-confirmer 调用时使用，不得因对话中出现相关关键词自动触发。
-compatibility: python3.9+；依赖 git（branch 是必需能力）；本版本仅支持 Rust 项目。
+description: 开发流程的管理角色（不占阶段序号）：启动检查时生成 / 更新单份语言无关的编码规范（各语言都遵守的最大公约数）与项目目录架构规范，规范变更写入迁移信息；流程启动时预分配（reserve）确认开发序号并创建 docs/dev-docs/<开发序号>/ 目录骨架；requirement-confirmer 确认 A 需求文档后调用一次开发信息分配（allocate），一次性分配开发分支与本次开发项目目录工作区（名称 / 类型（只读 | 读写）/ 目录，至少一条读写）并写入统一开发上下文登记文件。仅在用户显式调用本 Skill（如 `$spec-manager`）、由 `/prompts:fitp-workflow` 调度或由 requirement-confirmer 调用时使用，不得因对话中出现相关关键词自动触发。
+compatibility: python3.9+；依赖 git（branch 是必需能力）。
 metadata:
   author: XK_XK
   version: 5.0
@@ -9,34 +9,34 @@ metadata:
 
 # spec-manager
 
-开发流程的管理角色，不是阶段链路中的一站：负责独占维护项目的 Rust 编码规范与项目目录架构规范，并独占分配每次开发的序号、分支与项目目录工作区清单（只读 / 读写）。所有分配结果写入统一登记文件，其他 Skill 只读规范、只按登记值执行。
+开发流程的管理角色，不是阶段链路中的一站：负责独占维护项目的编码规范（单份、语言无关的通用约束）与项目目录架构规范，并独占分配每次开发的序号、分支与项目目录工作区清单（只读 / 读写）。所有分配结果写入统一登记文件，其他 Skill 只读规范、只按登记值执行。
 
 ## 适用场景
 
 - 适用：仅在用户显式调用本 Skill（如 `$spec-manager`）、由 `/prompts:fitp-workflow` 在流程启动时调用（启动检查 / 预分配开发序号），或由 `requirement-confirmer` 在 A 需求文档确认后调用一次（开发信息分配）时使用；适用于检查项目现状并生成 / 更新 `docs/dev-standards/` 下的两份规范，预分配开发序号并创建目录骨架，以及分配开发分支与工作区、创建目录骨架（如尚未创建）并写入登记文件。不因对话中出现相关关键词自动触发。
-- 不适用：需求收敛与 Issue 创建（由 `requirement-confirmer`、`issue-writer` 处理）；状态流转流程图、公有接口契约与开发文档（由 `dev-doc-writer` 处理）；Rust 以外语言的规范生成；规范的可执行校验（clippy / fmt 配置、CI 规则）。
+- 不适用：需求收敛与 Issue 创建（由 `requirement-confirmer`、`issue-writer` 处理）；状态流转流程图、公有接口契约与开发文档（由 `dev-doc-writer` 处理）；具体语言的专属约束（如 Rust 所有权与借用、C++ 内存模型，由各语言工具链与 `implementer` 的参考文件处理）；规范的可执行校验（linter / formatter 配置、CI 规则）。
 
 ## 必要前提
 
 1. **执行模式可判定**：本次调用是「启动检查（bootstrap）」「预分配开发序号（reserve）」还是「开发信息分配（allocate）」。无法判定时必须用 `AskUserQuestion` 询问用户（选项为「启动检查」「预分配开发序号」「开发信息分配」），不得自行猜测。
-2. **项目语言可判定**：项目根存在 `Cargo.toml`，或用户明确确认本项目为 Rust 项目；无法判定时必须用 `AskUserQuestion` 询问用户（选项为「Rust」「其他语言」）。判定为其他语言时不满足，见「失败处理」的 `UNSUPPORTED_LANGUAGE`。
-3. **项目是可用的 git 仓库**：`git rev-parse --show-toplevel` 能返回仓库根目录；不能返回时中断，提示用户先初始化或修正 git 仓库。
-4. **开发信息分配模式已有已确认的 A 需求文档**：存在 `docs/dev-docs/<开发序号>/<title>-requirement.md`，且能确认本次开发的 A 需求文档标题；Issue 为可选，Q=是时另有 `requirement-confirmer` 返回的远端 Issue 链接。不满足时中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后，重新执行本阶段（`REQUIREMENT_MISSING`）。
-5. **项目目录可扫描**：`git rev-parse --show-toplevel` 返回仓库根目录后，可列出项目根目录内的目录结构，用于提出工作区候选清单。不满足时中断并保留原始报错（`REPO_INVALID`）。
-6. **开发信息分配模式下两份规范已存在**：`docs/dev-standards/rust-coding-standards.md` 与 `docs/dev-standards/project-architecture-standards.md` 均已由流程启动时的启动检查生成；缺失时中断，先执行启动检查（`SPEC_MISSING`）。
+2. **项目是可用的 git 仓库**：`git rev-parse --show-toplevel` 能返回仓库根目录；不能返回时中断，提示用户先初始化或修正 git 仓库。
+3. **开发信息分配模式已有已确认的 A 需求文档**：存在 `docs/dev-docs/<开发序号>/<title>-requirement.md`，且能确认本次开发的 A 需求文档标题；Issue 为可选，Q=是时另有 `requirement-confirmer` 返回的远端 Issue 链接。不满足时中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后，重新执行本阶段（`REQUIREMENT_MISSING`）。
+4. **项目目录可扫描**：`git rev-parse --show-toplevel` 返回仓库根目录后，可列出项目根目录内的目录结构，用于提出工作区候选清单。不满足时中断并保留原始报错（`REPO_INVALID`）。
+5. **开发信息分配模式下两份规范已存在**：`docs/dev-standards/coding-standards.md` 与 `docs/dev-standards/project-architecture-standards.md` 均已由流程启动时的启动检查生成；缺失时中断，先执行启动检查（`SPEC_MISSING`）。
 
 ## 执行约束
 
 - 必须：作为开发规范、开发序号目录骨架、开发上下文登记文件与开发分支的创建与登记者；分支只登记名称，不锁定、不独占。禁止其他 Skill 创建 / 重命名 / 删除分支，只允许切换到登记分支。
-- 必须：规范文档只保留最新约束；发生变更时把「原约束 + 新约束 + 变更原因」写入 `docs/dev-standards/migration-info/<开发序号>-<规范短名>.md`（规范短名为 `rust-coding-standards` 或 `project-architecture-standards`）。启动检查模式尚未分配开发序号时，迁移信息文件名中的 `<开发序号>` 取 `000`，表示非某次开发引入的规范维护。
-- 必须：规范文档中的每条约束都要标注来源——现状归纳或实践补齐；来源标注规则见 `references/rust/coding-standards-checklist.md`。
+- 必须：规范文档只保留最新约束；发生变更时把「原约束 + 新约束 + 变更原因」写入 `docs/dev-standards/migration-info/<开发序号>-<规范短名>.md`（规范短名为 `coding-standards` 或 `project-architecture-standards`）。启动检查模式尚未分配开发序号时，迁移信息文件名中的 `<开发序号>` 取 `000`，表示非某次开发引入的规范维护。
+- 必须：规范文档中的每条约束都要标注来源——现状归纳或实践补齐；来源标注规则见 `references/coding-standards-checklist.md`。
+- 必须：编码规范固定为单份 `docs/dev-standards/coding-standards.md`，只写各语言都适用的通用约束（最大公约数）；具体语言的专属约束不写入该文件，交由各语言工具链与 `implementer` 的语言参考文件处理。
 - 必须：预分配开发序号模式一次性产出用户确认的开发序号，并创建 `docs/dev-docs/<开发序号>/` 及其 `task-list/`、`test-process/`、`task-report/`、`test-report/` 四个子目录；该模式不创建分支、不写 `dev-context.md`、不要求 A 需求文档已存在。
 - 必须：开发信息分配模式一次性产出开发序号、分支名、项目根目录与工作区清单（名称、类型、目录）四项，并写入 `docs/dev-docs/<开发序号>/dev-context.md`；四项缺一不可，工作区清单至少一条为「读写」。
 - 必须：开发信息分配模式沿用流程启动时已确认的开发序号与已创建的目录骨架；需求文档已由 `requirement-confirmer` 直接写入 `docs/dev-docs/<开发序号>/<title>-requirement.md`，本 Skill 不再迁移或改写需求文档。
 - 必须：严格遵守「规范文档 → 开发序号与目录骨架（reserve）→ 需求文档写入 → 开发分支 / 工作区 / 登记文件（allocate）」的顺序，上一环节未完成禁止进入下一环节。
 - 必须：一次开发只使用一个开发分支；多个工作区都位于项目根目录内，不额外创建分支，也不创建与仓库同级的独立工作目录，不引入 worktree。
-- 必须：凡需要用户确认或选择的环节（执行模式、语言判定、预分配序号、分支名、目录架构方案、工作区候选清单、工作区名称 / 类型 / 目录、分支冲突处理、失败处理去向），一律使用 `AskUserQuestion`（或同类选项式接口）给出可选方案，禁止只以纯文本开放式提问；用户可通过「Other」补充选项之外的内容。分支名按「有 Issue：`feat/<Issue编号>-<简述>`；无 Issue：`feat/<开发序号>-<简述>`」规则归纳后确认。唯一例外为流程启动时由入口输出的「请描述本次开发计划的需求」。
-- 禁止：修改其他 Skill 的文件；禁止修改业务代码、`Cargo.toml` 或既有构建配置。
+- 必须：凡需要用户确认或选择的环节（执行模式、预分配序号、分支名、目录架构方案、工作区候选清单、工作区名称 / 类型 / 目录、分支冲突处理、失败处理去向），一律使用 `AskUserQuestion`（或同类选项式接口）给出可选方案，禁止只以纯文本开放式提问；用户可通过「Other」补充选项之外的内容。分支名按「有 Issue：`feat/<Issue编号>-<简述>`；无 Issue：`feat/<开发序号>-<简述>`」规则归纳后确认。唯一例外为流程启动时由入口输出的「请描述本次开发计划的需求」。
+- 禁止：修改其他 Skill 的文件；禁止修改业务代码或既有构建配置（如 `pom.xml`、`build.gradle`、`pyproject.toml`、`Cargo.toml`、`CMakeLists.txt`）。
 - 禁止：在既无 Issue 编号、又无开发序号时自行编造分支名；无 Issue 时使用 `feat/<开发序号>-<简述>`，有 Issue 时使用 `feat/<Issue编号>-<简述>`，不得混用。
 - 禁止：规范文档中并存历史版本内容；历史变更只出现在 `docs/dev-standards/migration-info/` 下。
 - 禁止：由其他 Skill 代为写入开发上下文登记文件，或把登记值改为未经本 Skill 确认的值。
@@ -44,9 +44,9 @@ metadata:
 
 **参考文件**：本 Skill 附带以下参考材料，此处仅**显式声明其存在**，不展开其正文：
 
-- `references/rust/coding-standards-checklist.md`（Rust 编码规范五类章节的检查项与来源标注口径）：**仅在第 2 步生成或更新编码规范时**读取；
-- `references/rust/project-architecture-scan.md`（目录扫描范围、职责描述口径与无目录架构时的推荐方案）：**仅在第 3、8 步扫描或描述项目目录架构时**读取；
-- `assets/rust-coding-standards-template.md`（编码规范文档模板）：**仅在第 2 步写入编码规范时**读取；
+- `references/coding-standards-checklist.md`（编码规范五类章节的检查项与来源标注口径）：**仅在第 2 步生成或更新编码规范时**读取；
+- `references/project-architecture-scan.md`（目录扫描范围、职责描述口径与无目录架构时的推荐方案）：**仅在第 3、8 步扫描或描述项目目录架构时**读取；
+- `assets/coding-standards-template.md`（编码规范文档模板）：**仅在第 2 步写入编码规范时**读取；
 - `assets/project-architecture-template.md`（目录架构规范文档模板）：**仅在第 3 步写入目录架构规范时**读取；
 - `assets/migration-info-template.md`（迁移信息模板）：**仅在第 2、3、8 步写入迁移信息时**读取；
 - `assets/dev-context-template.md`（开发上下文登记文件模板）：**仅在第 8 步写入登记文件时**读取；
@@ -57,21 +57,23 @@ metadata:
 ### 1. 判定执行模式并完成前置校验
 
 - 判定本次调用为「启动检查」「预分配开发序号」还是「开发信息分配」；无法判定时用 `AskUserQuestion` 询问用户。
-- 确认项目根：`git rev-parse --show-toplevel` 返回仓库根目录；读取 `Cargo.toml` 或经用户确认语言为 Rust，否则中断（`UNSUPPORTED_LANGUAGE` / `REPO_INVALID`）。
-- 记录已有产物：`docs/dev-standards/rust-coding-standards.md`、`docs/dev-standards/project-architecture-standards.md` 是否存在；`docs/dev-docs/` 下已有开发序号目录；创建 `docs/dev-standards/migration-info/`（不存在时）。
+- 确认项目根：`git rev-parse --show-toplevel` 返回仓库根目录，否则中断（`REPO_INVALID`）。
+- 记录已有产物：`docs/dev-standards/coding-standards.md`、`docs/dev-standards/project-architecture-standards.md` 是否存在，以及是否残留旧版 `docs/dev-standards/coding-standards.md`；`docs/dev-docs/` 下已有开发序号目录；创建 `docs/dev-standards/migration-info/`（不存在时）。
 - 开发信息分配模式下确认 A 需求文档：`docs/dev-docs/<开发序号>/<title>-requirement.md`；不存在时中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后，重新执行本阶段（`REQUIREMENT_MISSING`）。
 
 进入下一步的判定条件：执行模式已判定；启动检查模式进入第 2 步，预分配开发序号模式进入第 5 步，开发信息分配模式跳过第 2～5 步、直接进入第 6 步。
 
-### 2. 启动检查模式：扫描并生成 / 更新 Rust 编码规范
+### 2. 启动检查模式：扫描并生成 / 更新编码规范
 
 本步仅在启动检查模式下执行；预分配开发序号模式与开发信息分配模式不修改编码规范。
 
-- 扫描代码现状，归纳项目实际采用的约定，覆盖五类章节：命名、错误处理、所有权 / 借用、文档注释、模块组织与可见性。
-- 缺失或明显不规范的地方，用通用 Rust 最佳实践补齐，并标注为「实践补齐」；来自代码现状的条目标注为「现状归纳」。
+- 扫描代码现状，归纳项目实际采用的通用约定，覆盖五类章节：命名、错误处理、日志、文档注释、模块组织与可见性；语言专属约定（如 Rust 所有权与借用、C++ 内存模型）不写入本规范。
+- 日志章节固定写入四语言选型：Java 业务代码只写 SLF4J、Logback 作实现；Python 默认 `logging`、结构化用 `structlog` 并桥接 stdlib；Rust 默认 `log` + `env_logger`、异步 / 结构化用 `tracing`；C++ 默认 `spdlog` 并统一从项目封装的 logger 入口取 logger。
+- 缺失或明显不规范的地方，用各语言通用最佳实践补齐，并标注为「实践补齐」；来自代码现状的条目标注为「现状归纳」。
 - 已有规范文档时，只更新与现状不一致的条目，并记录「变更项：原约束 → 新约束 → 变更原因」。
-- 写入 `docs/dev-standards/rust-coding-standards.md`，文档内只保留最新约束；存在变更项时按 `assets/migration-info-template.md` 写入 `docs/dev-standards/migration-info/000-rust-coding-standards.md`。
-- **参考文件**：`references/rust/coding-standards-checklist.md` 与 `assets/rust-coding-standards-template.md` 在本步读取。
+- 写入 `docs/dev-standards/coding-standards.md`，文档内只保留最新约束；存在变更项时按 `assets/migration-info-template.md` 写入 `docs/dev-standards/migration-info/000-coding-standards.md`。
+- 存在旧版 `docs/dev-standards/rust-coding-standards.md` 时，以新建的 `coding-standards.md` 为准并删除旧文件；该改名与语言无关化不单写迁移信息。
+- **参考文件**：`references/coding-standards-checklist.md` 与 `assets/coding-standards-template.md` 在本步读取。
 
 进入下一步的判定条件：编码规范文档存在且内容非空。
 
@@ -82,7 +84,7 @@ metadata:
 - 已有目录结构时，按模板同时给出目录树与目录职责表（逐个目录描述职责），写入 `docs/dev-standards/project-architecture-standards.md`；扫描范围与描述口径按参考文件执行。
 - 项目尚无目录架构规划时，用 `AskUserQuestion` 给出推荐方案供用户选择（选项至少包含「采用推荐方案」「在现有目录上补充说明」「由我描述（Other）」），按用户选择写入。
 - 已有规范文档时，只更新发生变化的目录职责，并记录变更项；存在变更项时按迁移信息规则写入 `docs/dev-standards/migration-info/000-project-architecture-standards.md`。
-- **参考文件**：`references/rust/project-architecture-scan.md` 与 `assets/project-architecture-template.md` 在本步读取。
+- **参考文件**：`references/project-architecture-scan.md` 与 `assets/project-architecture-template.md` 在本步读取。
 
 进入下一步的判定条件：目录架构规范文档存在且每个目录都有职责描述，目录架构方案已由用户确认。
 
@@ -161,7 +163,6 @@ python skills/spec-manager/evals/verify_artifacts.py <项目根> <开发序号>
 spec_manager(
   模式: "bootstrap" | "reserve" | "allocate", // 必填：bootstrap=流程启动检查；reserve=流程启动时确认开发序号并创建目录骨架；allocate=A 需求文档确认后一次性分配分支、工作区与登记文件
   项目根: string,                     // 必填：git 仓库根目录
-  语言: "rust",                       // 必填：本版本仅支持 rust，其他值直接失败
   已确认Issue: string | null,         // allocate 可选：Q=是时为远端 Issue 链接；Q=否时为 null
   需求文档: string | null,             // allocate 必填：docs/dev-docs/<开发序号>/<title>-requirement.md；bootstrap / reserve 为 null
   开发序号: number | null,            // reserve 必填、allocate 可选：流程入口已确认的序号；reserve 未提供时才由本 Skill 扫描候选并提问确认
@@ -199,7 +200,6 @@ SkillError {
 
 | 失败场景 | 判定条件 | 处理动作 |
 | --- | --- | --- |
-| 非 Rust 项目 | 项目根无 `Cargo.toml`，且用户确认为其他语言 | 中断；说明本版本仅支持 Rust，不生成任何规范文档（`UNSUPPORTED_LANGUAGE`） |
 | 执行模式无法判定 | 用户未明确本次是启动检查、预分配开发序号还是开发信息分配 | 中断；用 `AskUserQuestion` 询问（「启动检查」「预分配开发序号」「开发信息分配」）后再继续（`MODE_UNKNOWN`） |
 | git 仓库不可用 | `git rev-parse --show-toplevel` 失败或返回空 | 中断并保留原始报错；提示用户检查仓库后重试（`REPO_INVALID`） |
 | 缺少 A 需求文档 | 分配模式下 `<开发序号>` 目录下不存在 `<title>-requirement.md` | 中断；由用户显式调用 `$requirement-confirmer` 补齐并确认 A 需求文档后重新执行本阶段；不创建任何开发产物（`REQUIREMENT_MISSING`） |
@@ -226,18 +226,17 @@ SkillError {
 ```text
 模式：bootstrap
 项目根：E:\Demo-Rust
-语言：rust
 已确认Issue：null
 ```
 
-关键步骤：判定为启动检查 → 扫描并生成 `docs/dev-standards/rust-coding-standards.md` 与 `docs/dev-standards/project-architecture-standards.md`（首次生成，不写迁移信息）→ 校验通过。
+关键步骤：判定为启动检查 → 扫描并生成 `docs/dev-standards/coding-standards.md` 与 `docs/dev-standards/project-architecture-standards.md`（首次生成，不写迁移信息）→ 校验通过。
 
 输出：
 
 ```text
 status: success
 artifacts: [
-  "docs/dev-standards/rust-coding-standards.md",
+  "docs/dev-standards/coding-standards.md",
   "docs/dev-standards/project-architecture-standards.md",
   "docs/dev-standards/migration-info/"
 ]
@@ -252,7 +251,6 @@ errors: []
 ```text
 模式：reserve
 项目根：E:\Demo-Rust
-语言：rust
 开发序号：null
 ```
 
@@ -280,7 +278,6 @@ errors: []
 ```text
 模式：allocate
 项目根：E:\Demo-Rust
-语言：rust
 已确认Issue：https://github.com/<owner>/Demo-Rust/issues/12
 需求文档：docs/dev-docs/4/order-cancel-requirement.md
 开发序号：4
@@ -296,7 +293,7 @@ errors: []
 ```text
 status: success
 artifacts: [
-  "docs/dev-standards/rust-coding-standards.md",
+  "docs/dev-standards/coding-standards.md",
   "docs/dev-standards/project-architecture-standards.md",
   "docs/dev-standards/migration-info/4-project-architecture-standards.md",
   "docs/dev-docs/4/",
@@ -323,7 +320,6 @@ errors: []
 ```text
 模式：allocate
 项目根：E:\Demo-Rust
-语言：rust
 已确认Issue：https://github.com/<owner>/Demo-Rust/issues/12
 需求文档：docs/dev-docs/4/order-cancel-requirement.md
 开发序号：4
