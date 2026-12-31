@@ -39,11 +39,10 @@ def main() -> int:
     lines = [
         "【from-issue-to-pr 插件】业务链路阶段 Skill：",
         _STAGES,
-        "project-doc-sync 是独立步骤，不在主链路中：需要同步项目文档时使用 /prompts:fitp-doc-sync，不要求测试报告已通过。",
         "spec-manager 是管理角色、不占阶段序号：流程启动时调用一次检查并维护开发规范，再预分配开发序号并创建 docs/dev-docs/<开发序号>/ 骨架；requirement-confirmer 确认 A 需求文档后调用一次，分配分支与开发项目目录工作区并写 dev-context.md。",
         "开发规范与 docs/dev-docs/<开发序号>/dev-context.md 只由 spec-manager 写入；其他 Skill 只读规范、只按登记值执行，禁止自行分配序号或创建分支。",
         "产物统一落在 docs/dev-docs/<开发序号>/；A 需求文档由 requirement-confirmer 直接写入 docs/dev-docs/<开发序号>/<title>-requirement.md。",
-        "入口命令：/prompts:fitp-workflow（全流程 / 阶段续跑）、/prompts:fitp-issueWriter（按 -devId 创建 Issue）与 10 个阶段独立命令（fitp-requirement / fitp-dev-doc / fitp-task / fitp-implement / fitp-review / fitp-test-plan / fitp-test-run / fitp-doc-sync / fitp-ci / fitp-pr）。",
+        "入口命令：/prompts:fitp-workflow（全流程 / 阶段续跑）、/prompts:fitp-issueWriter（按 -devId 创建 Issue）与 9 个阶段独立命令（fitp-requirement / fitp-dev-doc / fitp-task / fitp-implement / fitp-review / fitp-test-plan / fitp-test-run / fitp-ci / fitp-pr）。",
         "无参数启动：先做启动检查，再确认开发序号并创建序号目录，随后输出「请描述本次开发计划的需求」；携带 Issue 链接启动：同样先确认序号，再跳过需求询问复用该 Issue。",
         "阶段续跑：/prompts:fitp-workflow -devId=<n> -stage=<下一阶段>；失败回流用 -reStage=<implement|dev-doc|test-plan|test-run>，代码符合性审查（review）不通过时按用户选择回流 implement 或 dev-doc；续跑不重跑启动检查、不再询问需求。",
         "单阶段也可直接调用对应 Skill 或阶段独立命令；阶段结束统一提示：如有其他补充，可在对话框继续说明；如无其他补充，则复制此命令并在对话框输入以执行下一阶段。",

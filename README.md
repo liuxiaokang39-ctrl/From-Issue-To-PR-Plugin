@@ -1,6 +1,6 @@
 # From Issue To PR
 
-From Issue To PR 是一个 Codex 插件：它把开发者手上模糊的需求，按固定阶段推进到可合并的 PR，解决「需求到代码之间缺少可追溯产物与统一判定标准」的问题。`spec-manager` 是不占阶段序号的管理角色，负责维护开发规范，并在流程启动时预分配开发序号、在需求确认后分配分支与开发工作区。`project-doc-sync` 为独立步骤，不在主链路中。
+From Issue To PR 是一个 Codex 插件：它把开发者手上模糊的需求，按固定阶段推进到可合并的 PR，解决「需求到代码之间缺少可追溯产物与统一判定标准」的问题。`spec-manager` 是不占阶段序号的管理角色，负责维护开发规范，并在流程启动时预分配开发序号、在需求确认后分配分支与开发工作区。
 
 ## 前置条件
 
@@ -10,7 +10,6 @@ From Issue To PR 是一个 Codex 插件：它把开发者手上模糊的需求�
 | Python 3.9+ | 运行 `hooks/` 下的 Hook 脚本与各 Skill 的 `evals/` 脚本 | 必需 |
 | git | 分支、提交与 PR 流程 | 必需 |
 | GitHub CLI（`gh`），已执行 `gh auth login` | 读取 / 创建 Issue、创建草稿 PR、查看 CI 与转为可评审 | `requirement-confirmer`（创建 Issue 时）、`issue-writer`、`ci-runner`、`pr-creator` 阶段必需 |
-| Rust 工具链（`rust-script`） | 生成 rustdoc JSON 与 AST 事实 | 仅 `project-doc-sync` 阶段必需 |
 
 本项目不使用数据库；需要连通的只有 GitHub（通过 `gh` 访问）。
 
@@ -63,8 +62,6 @@ From Issue To PR 是一个 Codex 插件：它把开发者手上模糊的需求�
 /prompts:fitp-test-run      /prompts:fitp-ci          /prompts:fitp-pr
 ```
 
-`project-doc-sync` 已移出主链路，需要同步项目文档时单独执行 `/prompts:fitp-doc-sync`，不要求测试报告已通过。
-
 - 开发序号在流程启动时确认并创建目录骨架，分支与开发工作区由 `spec-manager` 分配与登记，无需手动提供。
 - 阶段续跑命令可直接粘贴执行，从下一阶段继续；审查不通过并选择修复或改设计时，同样按统一提示继续。
 - 阶段结束统一提示：如有其他补充，可在对话框继续说明；如无其他补充，则复制此命令并在对话框输入以执行下一阶段。
@@ -82,6 +79,5 @@ From Issue To PR 是一个 Codex 插件：它把开发者手上模糊的需求�
 - **不覆盖全部文件写入**：Hook 监听 Codex 的 `Bash` 与 `apply_patch`；通过其他工具或脚本写文件时不会触发产物校验。PreToolUse 只拦截不可逆的 git / gh 命令，不再依赖授权锁，也不再拦截管理产物写入。
 - **管理产物只由 spec-manager 写入**：开发规范、`docs/dev-docs/<开发序号>/` 骨架、`dev-context.md` 与开发分支具有独占写入约束，其他 Skill 只读规范、只按登记值执行；该约束由各 `SKILL.md` 约束，不再由 Hook 强制。
 - **不写本地 Issue / PR 副本与 CI 报告**：Issue 只存在远端；A 需求文档直接写入 `docs/dev-docs/<开发序号>/`；PR 只在远端维护；CI 结果只从 `gh pr checks` 读取。
-- **不支持 Rust 以外的项目文档同步与开发规范生成**：`project-doc-sync` 与 `spec-manager` 本版本仅处理 Rust 项目，其他语言的对应能力不在范围内。
 - **不合并 PR、不绕过 CI**：`ci-runner` 创建或复用同一个草稿 PR 并触发 / 监控 CI，只修复 CI / 依赖 / 流水线配置；`pr-creator` 补全标题正文并转为可评审，CI 未全部通过时不转为可评审；插件还会拦截 `gh pr merge --admin`、强制推送、`reset --hard` 等不可逆操作。
 - **符合性审查只读、不改代码**：`conformance-reviewer` 只对照状态流转流程图、开发文档与公有接口契约审查业务实现代码变动（不含注释），不修改代码或设计，也不写审查报告；差异与结论只在对话中输出，不通过时由用户选择由 `implementer` 修复、由 `test-runner` 修复、修改设计或暂不处理。

@@ -10,7 +10,7 @@
     python evals/verify_artifacts.py . 4
 
 约定产物：
-- docs/dev-standards/rust-coding-standards.md（存在且内容非空）；
+- docs/dev-standards/coding-standards.md（存在且内容非空）；
 - docs/dev-standards/project-architecture-standards.md（存在且内容非空）；
 - docs/dev-standards/migration-info/（目录存在）；
 - 开发信息分配模式下额外校验：
@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 _SPEC_DOCS = (
-    Path("docs") / "dev-standards" / "rust-coding-standards.md",
+    Path("docs") / "dev-standards" / "coding-standards.md",
     Path("docs") / "dev-standards" / "project-architecture-standards.md",
 )
 _MIGRATION_DIR = Path("docs") / "dev-standards" / "migration-info"

@@ -56,7 +56,7 @@ python -c "import pathlib,time; p=pathlib.Path('.git/from-issue-to-pr/workflow-a
 - 先按「流程启动门禁」激活 Hook，再校验参数。
 - `-devId` 必填且为正整数；`docs/dev-docs/<devId>/` 与 `docs/dev-docs/<devId>/dev-context.md` 必须存在，且登记内容（开发序号、分支名、项目根目录、工作区表格）齐全、工作区至少一条「读写」。任一项缺失或不存在时中断，禁止自行创建目录、补编号或猜测登记值。
 - `-stage` 与 `-reStage` 互斥，必须且只能出现一个。
-- `-stage` 允许取值：`dev-doc` / `task` / `implement` / `review` / `test-plan` / `test-run` / `ci` / `pr`；A 阶段只通过无参数启动或携带 Issue 链接进入，`project-doc-sync` 不在主链路中，只能通过独立命令 `/prompts:fitp-doc-sync` 执行。
+- `-stage` 允许取值：`dev-doc` / `task` / `implement` / `review` / `test-plan` / `test-run` / `ci` / `pr`；A 阶段只通过无参数启动或携带 Issue 链接进入。
 - `-reStage` 允许取值：`implement` / `dev-doc` / `test-plan` / `test-run`。
 - 使用 `-reStage` 时只按回流目标进入对应阶段，不强制要求失败报告或 CI 失败项存在；各阶段产物的存在性由对应 Skill 的 `evals/` 校验，不在命令层拦截。
 - 续跑入口不重跑启动检查、不再询问需求、不复用旧对话中的临时结论；开发序号、分支、项目根目录与工作区只取自开发上下文登记文件，其余输入只取自 `docs/dev-docs/<devId>/` 下的产物与远端 PR。
@@ -77,13 +77,11 @@ python -c "import pathlib,time; p=pathlib.Path('.git/from-issue-to-pr/workflow-a
 | `ci` | `ci-runner` | 通过：`-stage=pr`；失败：按回流目标使用 `-reStage` |
 | `pr` | `pr-creator` | 无（全部完成，只汇报并删除 Hook 标记） |
 
-`project-doc-sync` 已移出主链路，不再出现在上述映射与状态流转中；需要同步项目文档时，由用户单独执行 `/prompts:fitp-doc-sync`。
-
 每次调用只推进一个阶段（A 阶段通过启动入口执行，其余阶段通过 `-stage` 续跑）；该阶段完成或失败即停止，不自动跨阶段继续。
 
 ## 阶段结束输出
 
-每个阶段结束后按固定模板汇报，并给出可直接复制的下一阶段命令；`pr` 阶段与独立步骤 `project-doc-sync` 完成后只汇报、不输出命令，`pr` 阶段同时删除 `.git/from-issue-to-pr/workflow-active` 标记。正常完成与需回流的输出分别使用下列模板，首行固定，命令前的提示语固定。
+每个阶段结束后按固定模板汇报，并给出可直接复制的下一阶段命令；`pr` 阶段完成后只汇报、不输出命令，`pr` 阶段同时删除 `.git/from-issue-to-pr/workflow-active` 标记。正常完成与需回流的输出分别使用下列模板，首行固定，命令前的提示语固定。
 
 正常推进：
 
